@@ -80,14 +80,18 @@ function SidebarContent({
   offers,
   currentOfferId,
   onNavigate,
+  showOfferSelector = true,
 }: {
   offers: OfferOption[]
   currentOfferId: string | null
   onNavigate?: () => void
+  showOfferSelector?: boolean
 }) {
   return (
     <div className="flex flex-1 flex-col overflow-y-auto pb-3 pt-3">
-      <OfferSelector offers={offers} currentOfferId={currentOfferId} />
+      {showOfferSelector && (
+        <OfferSelector offers={offers} currentOfferId={currentOfferId} />
+      )}
 
       <SectionLabel>Menu principal</SectionLabel>
       <NavLinks onNavigate={onNavigate} />
@@ -127,7 +131,11 @@ export function DashboardShell({
         <div className="flex h-16 items-center border-b border-border px-2">
           <Brand />
         </div>
-        <SidebarContent offers={offers} currentOfferId={currentOfferId} />
+        <SidebarContent
+          offers={offers}
+          currentOfferId={currentOfferId}
+          showOfferSelector={false}
+        />
       </aside>
 
       {/* Drawer mobile */}
@@ -161,16 +169,30 @@ export function DashboardShell({
 
       {/* Conteúdo */}
       <div className="flex flex-1 flex-col md:pl-64">
-        <header className="sticky top-0 z-20 flex h-16 items-center gap-2 border-b border-border bg-background/70 px-4 backdrop-blur-xl md:hidden">
+        <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-border bg-background/70 px-4 backdrop-blur-xl">
+          {/* Mobile: menu + brand */}
           <Button
             variant="ghost"
             size="icon"
             aria-label="Abrir menu"
             onClick={() => setOpen(true)}
+            className="md:hidden"
           >
             <Menu />
           </Button>
-          <Brand />
+          <div className="md:hidden">
+            <Brand />
+          </div>
+
+          {/* Desktop: Dashboard + seletor de ofertas */}
+          <div className="hidden min-w-0 flex-1 items-center gap-3 md:flex">
+            <span className="shrink-0 text-sm text-muted-foreground">
+              Dashboard
+            </span>
+            <div className="w-64 max-w-full">
+              <OfferSelector offers={offers} currentOfferId={currentOfferId} />
+            </div>
+          </div>
         </header>
 
         <main className="flex-1 p-4 md:p-6">{children}</main>

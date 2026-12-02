@@ -72,8 +72,8 @@ export function OffersManager({
     <div className="flex flex-col gap-4">
       <p className="text-sm text-muted-foreground">
         Cada oferta é uma dashboard com seus próprios dados, pixels, GA4, contas
-        de anúncio, token de webhook e snippet. Troque a oferta ativa no menu
-        lateral.
+        de anúncio, token de webhook e snippet. Troque a oferta ativa no
+        seletor do topo.
       </p>
 
       <form onSubmit={create} className="flex items-end gap-2">
