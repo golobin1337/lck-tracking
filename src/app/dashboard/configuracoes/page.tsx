@@ -7,6 +7,7 @@ import { SettingsSection } from '@/components/dashboard/settings-section'
 import { InstallSnippet } from '@/components/dashboard/install-snippet'
 import { OffersManager } from '@/components/dashboard/offers-manager'
 import { MetaConnect } from '@/components/dashboard/meta-connect'
+import { ConfigTabs, type ConfigTab } from '@/components/dashboard/config-tabs'
 import { metaConnectKey } from '@/lib/meta-connect-key'
 import {
   IntegrationManager,
@@ -66,97 +67,11 @@ export default async function ConfiguracoesPage() {
     offerId: a.offer_id ?? null,
   }))
 
-  return (
-    <>
-      <PageHeader
-        title="Configurações"
-        description="Ofertas, webhook, pixels, GA4 e contas de anúncio."
-      />
-
-      <div className="flex flex-col gap-4">
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Ofertas (dashboards)</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <Suspense fallback={null}>
-              <OffersManager
-                offers={offersFull.map((o) => ({
-                  id: o.id,
-                  name: o.name,
-                  slug: o.slug,
-                }))}
-                currentOfferId={current?.id ?? null}
-              />
-            </Suspense>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Geral & Webhook</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <SettingsSection
-              offerId={current?.id ?? null}
-              offerName={current?.name ?? '—'}
-              webhookToken={currentFull?.webhook_token ?? null}
-              currency={settings?.currency ?? 'BRL'}
-              testEventCode={settings?.test_event_code ?? null}
-            />
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">
-              Instalação (script do site)
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <InstallSnippet
-              offerSlug={current?.slug ?? ''}
-              offerName={current?.name ?? '—'}
-            />
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardContent className="pt-5">
-            <IntegrationManager
-              title="Pixels Meta"
-              description="Conversions API — atribua cada pixel a uma oferta."
-              items={pixels}
-              offers={offerRefs}
-              labels={{
-                idLabel: 'Pixel ID',
-                idPlaceholder: '123456789012345',
-                secretLabel: 'Token CAPI',
-                secretPlaceholder: 'EAAB...',
-              }}
-              kind="pixel"
-            />
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardContent className="pt-5">
-            <IntegrationManager
-              title="Propriedades GA4"
-              description="Measurement Protocol — atribua cada GA4 a uma oferta."
-              items={ga4}
-              offers={offerRefs}
-              labels={{
-                idLabel: 'Measurement ID',
-                idPlaceholder: 'G-XXXXXXXXXX',
-                secretLabel: 'API Secret',
-                secretPlaceholder: 'segredo da API',
-              }}
-              kind="ga4"
-            />
-          </CardContent>
-        </Card>
-
+  const tabs: ConfigTab[] = [
+    {
+      key: 'anuncios',
+      label: 'Anúncios',
+      content: (
         <Card>
           <CardContent className="flex flex-col gap-6 pt-5">
             <div>
@@ -197,6 +112,122 @@ export default async function ConfiguracoesPage() {
             </div>
           </CardContent>
         </Card>
+      ),
+    },
+    {
+      key: 'pixel',
+      label: 'Pixel',
+      content: (
+        <Card>
+          <CardContent className="pt-5">
+            <IntegrationManager
+              title="Pixels Meta"
+              description="Conversions API — atribua cada pixel a uma oferta."
+              items={pixels}
+              offers={offerRefs}
+              labels={{
+                idLabel: 'Pixel ID',
+                idPlaceholder: '123456789012345',
+                secretLabel: 'Token CAPI',
+                secretPlaceholder: 'EAAB...',
+              }}
+              kind="pixel"
+            />
+          </CardContent>
+        </Card>
+      ),
+    },
+    {
+      key: 'ga4',
+      label: 'GA4',
+      content: (
+        <Card>
+          <CardContent className="pt-5">
+            <IntegrationManager
+              title="Propriedades GA4"
+              description="Measurement Protocol — atribua cada GA4 a uma oferta."
+              items={ga4}
+              offers={offerRefs}
+              labels={{
+                idLabel: 'Measurement ID',
+                idPlaceholder: 'G-XXXXXXXXXX',
+                secretLabel: 'API Secret',
+                secretPlaceholder: 'segredo da API',
+              }}
+              kind="ga4"
+            />
+          </CardContent>
+        </Card>
+      ),
+    },
+    {
+      key: 'webhook',
+      label: 'Webhook',
+      content: (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Geral & Webhook</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <SettingsSection
+              offerId={current?.id ?? null}
+              offerName={current?.name ?? '—'}
+              webhookToken={currentFull?.webhook_token ?? null}
+              currency={settings?.currency ?? 'BRL'}
+              testEventCode={settings?.test_event_code ?? null}
+            />
+          </CardContent>
+        </Card>
+      ),
+    },
+    {
+      key: 'instalacao',
+      label: 'Instalação',
+      content: (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">
+              Instalação (script do site)
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <InstallSnippet
+              offerSlug={current?.slug ?? ''}
+              offerName={current?.name ?? '—'}
+            />
+          </CardContent>
+        </Card>
+      ),
+    },
+  ]
+
+  return (
+    <>
+      <PageHeader
+        title="Configurações"
+        description="Ofertas, webhook, pixels, GA4 e contas de anúncio."
+      />
+
+      <div className="flex flex-col gap-4">
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Ofertas (dashboards)</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <Suspense fallback={null}>
+              <OffersManager
+                offers={offersFull.map((o) => ({
+                  id: o.id,
+                  name: o.name,
+                  slug: o.slug,
+                }))}
+                currentOfferId={current?.id ?? null}
+              />
+            </Suspense>
+          </CardContent>
+        </Card>
+
+        <ConfigTabs tabs={tabs} />
       </div>
     </>
   )
