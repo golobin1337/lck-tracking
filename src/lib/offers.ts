@@ -11,17 +11,28 @@ export type Offer = {
 
 export const OFFER_COOKIE = 'lck_offer'
 
-// Lista as ofertas do dono (ordem de criação).
+let offersCache: { data: Offer[]; ownerId: string; at: number } | null = null
+const OFFERS_TTL = 60_000
+
 export async function listOffers(): Promise<Offer[]> {
   const ownerId = await getOwnerUserId()
   if (!ownerId) return []
+  if (offersCache && offersCache.ownerId === ownerId && Date.now() - offersCache.at < OFFERS_TTL) {
+    return offersCache.data
+  }
   const admin = createAdminClient()
   const { data } = await admin
     .from('offers')
     .select('id, name, slug')
     .eq('user_id', ownerId)
     .order('created_at', { ascending: true })
-  return (data as Offer[]) ?? []
+  const result = (data as Offer[]) ?? []
+  offersCache = { data: result, ownerId, at: Date.now() }
+  return result
+}
+
+export function clearOffersCache(): void {
+  offersCache = null
 }
 
 // Oferta selecionada (cookie) ou a primeira. null se não há ofertas.

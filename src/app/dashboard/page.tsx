@@ -57,12 +57,12 @@ export default async function DashboardPage(props: {
   const offerId = await getCurrentOfferId()
 
   const supabase = await createClient()
-  const adClicks = await getAdClicks(range, offerId)
-  const [stats, perDay, geo] = await Promise.all([
-    getOverviewStats(supabase, range, adClicks, offerId),
+  const [adClicks, perDay, geo] = await Promise.all([
+    getAdClicks(range, offerId),
     getEventsPerDay(supabase, range, offerId),
     getGeoBreakdown(supabase, range, offerId),
   ])
+  const stats = await getOverviewStats(supabase, range, adClicks, offerId)
 
   const conversionPct = `${(stats.conversionRate * 100).toFixed(2)}%`
 

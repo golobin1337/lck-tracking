@@ -138,7 +138,7 @@ export default async function CampanhasPage(props: {
   const range = presetRange(preset)
 
   const revColumn = level === 'account' ? 'utm_campaign' : levelCfg.column
-  const [revById, icById, paidCountRes] = await Promise.all([
+  const [revById, icById, paidCountRes, results, campMeta] = await Promise.all([
     getRevenueByMetaId(supabase, revColumn, offerId, range),
     getCheckoutByMetaId(supabase, revColumn, offerId, range),
     (() => {
@@ -151,9 +151,6 @@ export default async function CampanhasPage(props: {
       if (offerId) q = q.eq('offer_id', offerId)
       return q
     })(),
-  ])
-
-  const [results, campMeta] = await Promise.all([
     Promise.all(
       toQuery.map((acc) =>
         fetchAdInsights(

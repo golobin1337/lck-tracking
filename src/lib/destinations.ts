@@ -17,17 +17,24 @@ function encKey(): string {
   return k
 }
 
+const decryptCache = new Map<string, { value: string; at: number }>()
+const DECRYPT_TTL = 5 * 60_000
+
 async function decrypt(
   admin: ReturnType<typeof createAdminClient>,
   ciphertext: string | null
 ): Promise<string | null> {
   if (!ciphertext) return null
+  const cached = decryptCache.get(ciphertext)
+  if (cached && Date.now() - cached.at < DECRYPT_TTL) return cached.value
   const { data, error } = await admin.rpc('decrypt_secret', {
     ciphertext,
     enc_key: encKey(),
   })
   if (error) return null
-  return (data as string) ?? null
+  const val = (data as string) ?? null
+  if (val) decryptCache.set(ciphertext, { value: val, at: Date.now() })
+  return val
 }
 
 export async function getActivePixels(
@@ -66,10 +73,17 @@ type ActiveAdAccount = {
   token: string
 }
 
+const adAccountsCache = new Map<string, { data: ActiveAdAccount[]; at: number }>()
+const ACCOUNTS_TTL = 2 * 60_000
+
 export async function getActiveAdAccounts(
   userId: string,
   offerId?: string | null
 ): Promise<ActiveAdAccount[]> {
+  const cacheKey = `${userId}:${offerId ?? 'all'}`
+  const cached = adAccountsCache.get(cacheKey)
+  if (cached && Date.now() - cached.at < ACCOUNTS_TTL) return cached.data
+
   const admin = createAdminClient()
   let q = admin
     .from('meta_ad_accounts')
@@ -92,6 +106,7 @@ export async function getActiveAdAccounts(
       })
     }
   }
+  adAccountsCache.set(cacheKey, { data: out, at: Date.now() })
   return out
 }
 
