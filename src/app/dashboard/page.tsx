@@ -1,13 +1,12 @@
-import { Users, Activity, ShoppingCart, TrendingUp } from 'lucide-react'
 import { createClient } from '@/lib/supabase/server'
 import {
   getOverviewStats,
+  getRevenueStats,
   getEventsPerDay,
   getGeoBreakdown,
   type DateRange,
 } from '@/lib/analytics'
 import { PageHeader } from '@/components/dashboard/page-header'
-import { StatCard } from '@/components/dashboard/stat-card'
 import { FunnelChart } from '@/components/dashboard/funnel-chart'
 import { EventsChart } from '@/components/dashboard/events-chart'
 import { GeoSection } from '@/components/dashboard/geo-section'
@@ -20,7 +19,7 @@ import {
 import { getOwnerUserId } from '@/lib/owner'
 import { getCurrentOfferId } from '@/lib/offers'
 import { getActiveAdAccounts } from '@/lib/destinations'
-import { getAdClicksTotal } from '@/lib/meta-ads'
+import { getAdClicksTotal, getAdSpendTotal } from '@/lib/meta-ads'
 import {
   Card,
   CardContent,
@@ -28,25 +27,51 @@ import {
   CardTitle,
   CardDescription,
 } from '@/components/ui/card'
-import { formatCurrency, formatNumber } from '@/lib/utils'
+import { formatCurrency, formatNumber, cn } from '@/lib/utils'
 
-// Total de cliques reais do Meta Ads no período (0 se sem conta/ token bloqueado).
-async function getAdClicks(
+async function getMetaData(
   range: DateRange,
   offerId: string | null
-): Promise<number> {
+): Promise<{ clicks: number; spend: number }> {
   const ownerId = await getOwnerUserId()
-  if (!ownerId) return 0
+  if (!ownerId) return { clicks: 0, spend: 0 }
   const accounts = await getActiveAdAccounts(ownerId, offerId)
-  if (!accounts.length) return 0
+  if (!accounts.length) return { clicks: 0, spend: 0 }
   const tz = range.tz ?? 0
   const localDate = (iso: string) =>
     new Date(new Date(iso).getTime() - tz * 60000).toISOString().slice(0, 10)
+  const since = localDate(range.from)
+  const until = localDate(range.to)
   try {
-    return await getAdClicksTotal(accounts, localDate(range.from), localDate(range.to))
+    const [clicks, spend] = await Promise.all([
+      getAdClicksTotal(accounts, since, until),
+      getAdSpendTotal(accounts, since, until),
+    ])
+    return { clicks, spend }
   } catch {
-    return 0
+    return { clicks: 0, spend: 0 }
   }
+}
+
+function MiniCard({
+  label,
+  value,
+  accent,
+}: {
+  label: string
+  value: string
+  accent?: string
+}) {
+  return (
+    <Card>
+      <CardContent className="py-3 px-4">
+        <p className="text-xs text-muted-foreground">{label}</p>
+        <p className={cn('mt-0.5 text-lg font-semibold tabular', accent)}>
+          {value}
+        </p>
+      </CardContent>
+    </Card>
+  )
 }
 
 export default async function DashboardPage(props: {
@@ -57,20 +82,26 @@ export default async function DashboardPage(props: {
   const offerId = await getCurrentOfferId()
 
   const supabase = await createClient()
-  const [adClicks, perDay, geo] = await Promise.all([
-    getAdClicks(range, offerId),
+  const [meta, revenue, perDay, geo] = await Promise.all([
+    getMetaData(range, offerId),
+    getRevenueStats(supabase, range, offerId),
     getEventsPerDay(supabase, range, offerId),
     getGeoBreakdown(supabase, range, offerId),
   ])
-  const stats = await getOverviewStats(supabase, range, adClicks, offerId)
+  const stats = await getOverviewStats(supabase, range, meta.clicks, offerId)
 
-  const conversionPct = `${(stats.conversionRate * 100).toFixed(2)}%`
+  const adSpend = meta.spend
+  const lucro = revenue.revenue - adSpend
+  const roi = adSpend > 0 ? revenue.revenue / adSpend : null
+  const cpa =
+    adSpend > 0 && revenue.paidCount > 0 ? adSpend / revenue.paidCount : null
+  const arpu = revenue.paidCount > 0 ? revenue.revenue / revenue.paidCount : null
 
   return (
     <>
       <PageHeader
         title="Visão geral"
-        description="Resumo de visitantes, eventos e conversões."
+        description="Resumo de gastos, faturamento e conversões."
       />
 
       <div className="mb-4">
@@ -85,57 +116,97 @@ export default async function DashboardPage(props: {
         </p>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard
-          label="Usuários únicos"
-          value={formatNumber(stats.uniqueVisitors)}
-          icon={Users}
-          accent="text-primary"
-        />
-        <StatCard
-          label="Eventos"
-          value={formatNumber(stats.totalEvents)}
-          icon={Activity}
-          accent="text-cyan"
-        />
-        <StatCard
-          label="Compras"
-          value={formatNumber(stats.paidPurchases)}
-          icon={ShoppingCart}
-          accent="text-success"
-          hint={formatCurrency(stats.revenue)}
-        />
-        <StatCard
-          label="Taxa de conversão"
-          value={conversionPct}
-          icon={TrendingUp}
-          accent="text-amber"
-          hint="compras ÷ visitantes"
-        />
+      {/* ── Top 3 cards: Gastos / Faturamento / Lucro ── */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <Card>
+          <CardContent className="py-4 px-5">
+            <p className="text-xs text-muted-foreground">Gastos com anúncios</p>
+            <p className="mt-1 text-2xl font-semibold tabular">
+              {formatCurrency(adSpend)}
+            </p>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardContent className="py-4 px-5">
+            <p className="text-xs text-muted-foreground">Faturamento Bruto Total</p>
+            <p className="mt-1 text-2xl font-semibold tabular">
+              {formatCurrency(revenue.revenue)}
+            </p>
+          </CardContent>
+        </Card>
+
+        <Card className={cn(
+          lucro > 0 && 'border-success/40',
+          lucro < 0 && 'border-destructive/40'
+        )}>
+          <CardContent className="py-4 px-5">
+            <p className={cn(
+              'text-xs font-medium',
+              lucro > 0 ? 'text-success' : lucro < 0 ? 'text-destructive' : 'text-muted-foreground'
+            )}>
+              Lucro
+            </p>
+            <p className={cn(
+              'mt-1 text-2xl font-semibold tabular',
+              lucro > 0 ? 'text-success' : lucro < 0 ? 'text-destructive' : ''
+            )}>
+              {formatCurrency(lucro)}
+            </p>
+          </CardContent>
+        </Card>
       </div>
 
-      <Card className="mt-6">
-        <CardHeader>
-          <CardTitle className="text-base">Funil de conversão</CardTitle>
-          <CardDescription>
-            Cliques → Visitas → Checkout → Vendas
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <FunnelChart stages={stats.funnel} />
-        </CardContent>
-      </Card>
+      {/* ── Funil (esquerda) + Cards de métricas (direita) ── */}
+      <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-12">
+        <Card className="lg:col-span-8">
+          <CardHeader>
+            <CardTitle className="text-base">Funil de Conversão (Meta Ads)</CardTitle>
+            <CardDescription>
+              Cliques → Vis. Página → ICs → Vendas Inic. → Vendas Apr.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <FunnelChart stages={stats.funnel} />
+          </CardContent>
+        </Card>
 
+        <div className="lg:col-span-4 grid grid-cols-2 gap-4 lg:grid-cols-1 lg:auto-rows-min">
+          <MiniCard
+            label="CPA"
+            value={cpa !== null ? formatCurrency(cpa) : '—'}
+          />
+          <MiniCard
+            label="ARPU"
+            value={arpu !== null ? formatCurrency(arpu) : '—'}
+          />
+          <MiniCard
+            label="Vendas Pendentes"
+            value={formatCurrency(revenue.pendingAmount)}
+            accent={revenue.pendingAmount > 0 ? 'text-amber' : undefined}
+          />
+          <MiniCard
+            label="ROI"
+            value={roi !== null ? roi.toFixed(2) : '—'}
+            accent={roi !== null ? (roi >= 1 ? 'text-success' : 'text-destructive') : undefined}
+          />
+        </div>
+      </div>
+
+      {/* ── Eventos por dia ── */}
       <Card className="mt-4">
         <CardHeader>
           <CardTitle className="text-base">Eventos por dia</CardTitle>
-          <CardDescription>Últimos 30 dias</CardDescription>
+          <CardDescription>
+            {fmtRangeLabel(range)}
+          </CardDescription>
         </CardHeader>
         <CardContent>
           <EventsChart data={perDay} />
         </CardContent>
       </Card>
 
+      {/* ── Geolocalização ── */}
       <div className="mt-6">
         <h2 className="mb-1 text-base font-semibold">Geolocalização</h2>
         <p className="mb-4 text-sm text-muted-foreground">

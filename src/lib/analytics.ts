@@ -115,10 +115,10 @@ export async function getOverviewStats(
     conversionRate,
     funnel: [
       { label: 'Cliques', value: adClicks },
-      { label: 'Visitas na página', value: pageViews },
-      { label: 'Checkout', value: checkout },
-      { label: 'Vendas inic.', value: salesInitiated },
-      { label: 'Vendas apr.', value: paidPurchases },
+      { label: 'Vis. Página', value: pageViews },
+      { label: 'ICs', value: checkout },
+      { label: 'Vendas Inic.', value: salesInitiated },
+      { label: 'Vendas Apr.', value: paidPurchases },
     ],
   }
 }
