@@ -488,6 +488,8 @@ export type RevenueStats = {
   avgTicket: number
   refundedCount: number
   refundedAmount: number
+  chargebackCount: number
+  chargebackAmount: number
   pendingCount: number
   pendingAmount: number
 }
@@ -505,18 +507,29 @@ export async function getRevenueStats(
   const revenue = (paid ?? []).reduce((s, r) => s + (Number(r.valor) || 0), 0)
   const paidCount = paid?.length ?? 0
 
-  const { data: refunded } = await inRange(
+  // Reembolsos e chargebacks separados (UTMify mostra em cards distintos).
+  const { data: reversed } = await inRange(
     supabase
       .from('purchases')
-      .select('valor')
+      .select('valor, status')
       .in('status', ['refunded', 'chargedback']),
     range,
     offerId
   )
-  const refundedAmount = (refunded ?? []).reduce(
-    (s, r) => s + (Number(r.valor) || 0),
-    0
-  )
+  let refundedCount = 0
+  let refundedAmount = 0
+  let chargebackCount = 0
+  let chargebackAmount = 0
+  for (const r of reversed ?? []) {
+    const v = Number(r.valor) || 0
+    if ((r.status ?? '') === 'chargedback') {
+      chargebackCount++
+      chargebackAmount += v
+    } else {
+      refundedCount++
+      refundedAmount += v
+    }
+  }
 
   // Pendentes: aguardando pagamento (Pix/boleto gerado, ainda não pago).
   const { data: pending } = await inRange(
@@ -533,9 +546,85 @@ export async function getRevenueStats(
     revenue,
     paidCount,
     avgTicket: paidCount > 0 ? revenue / paidCount : 0,
-    refundedCount: refunded?.length ?? 0,
+    refundedCount,
     refundedAmount,
+    chargebackCount,
+    chargebackAmount,
     pendingCount: pending?.length ?? 0,
     pendingAmount,
   }
+}
+
+// ── Vendas por dia da semana (seg → dom, no fuso do usuário) ──
+export type WeekdayBucket = { label: string; count: number }
+
+export async function getSalesByWeekday(
+  supabase: SupabaseClient,
+  range?: DateRange,
+  offerId?: string | null
+): Promise<WeekdayBucket[]> {
+  const tz = range?.tz ?? 0
+  const { data } = await inRange(
+    supabase.from('purchases').select('created_at').eq('status', 'paid'),
+    range,
+    offerId
+  )
+  // Seg=0 … Dom=6
+  const labels = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sab', 'Dom']
+  const counts = new Array(7).fill(0)
+  for (const r of data ?? []) {
+    const d = new Date(new Date(r.created_at).getTime() - tz * 60000)
+    const js = d.getUTCDay() // 0=Dom … 6=Sab
+    const idx = (js + 6) % 7 // Seg=0 … Dom=6
+    counts[idx]++
+  }
+  return labels.map((label, i) => ({ label, count: counts[i] }))
+}
+
+// ── Breakdown genérico por dimensão (contagem de compras pagas) ──
+export type DimensionSlice = { label: string; count: number; pct: number }
+
+async function dimensionBreakdown(
+  supabase: SupabaseClient,
+  column: 'utm_source' | 'produto',
+  range?: DateRange,
+  offerId?: string | null
+): Promise<DimensionSlice[]> {
+  const { data } = await inRange(
+    supabase.from('purchases').select(column).eq('status', 'paid'),
+    range,
+    offerId
+  )
+  const map = new Map<string, number>()
+  for (const r of data ?? []) {
+    const raw = (r as Record<string, unknown>)[column]
+    const label = (typeof raw === 'string' ? raw.trim() : '') || 'N/A'
+    map.set(label, (map.get(label) ?? 0) + 1)
+  }
+  const total = [...map.values()].reduce((s, v) => s + v, 0)
+  return [...map.entries()]
+    .map(([label, count]) => ({
+      label,
+      count,
+      pct: total > 0 ? count / total : 0,
+    }))
+    .sort((a, b) => b.count - a.count)
+}
+
+// Vendas por fonte (utm_source): MetaAds, wiapy, N/A…
+export function getSourceBreakdown(
+  supabase: SupabaseClient,
+  range?: DateRange,
+  offerId?: string | null
+): Promise<DimensionSlice[]> {
+  return dimensionBreakdown(supabase, 'utm_source', range, offerId)
+}
+
+// Vendas por produto, por quantidade (contagem de compras pagas).
+export function getProductQtyBreakdown(
+  supabase: SupabaseClient,
+  range?: DateRange,
+  offerId?: string | null
+): Promise<DimensionSlice[]> {
+  return dimensionBreakdown(supabase, 'produto', range, offerId)
 }

@@ -4,6 +4,13 @@ import {
   getRevenueStats,
   getEventsPerDay,
   getGeoBreakdown,
+  getPaymentBreakdown,
+  getApprovalRates,
+  getProductBreakdown,
+  getProductQtyBreakdown,
+  getSalesByHour,
+  getSalesByWeekday,
+  getSourceBreakdown,
   type DateRange,
 } from '@/lib/analytics'
 import { PageHeader } from '@/components/dashboard/page-header'
@@ -11,6 +18,13 @@ import { FunnelChart } from '@/components/dashboard/funnel-chart'
 import { EventsChart } from '@/components/dashboard/events-chart'
 import { GeoSection } from '@/components/dashboard/geo-section'
 import { OverviewFilter } from '@/components/dashboard/overview-filter'
+import { PaymentDonut } from '@/components/dashboard/payment-donut'
+import { ApprovalRates } from '@/components/dashboard/approval-rates'
+import { ProductSales } from '@/components/dashboard/product-sales'
+import { SalesByHour } from '@/components/dashboard/sales-by-hour'
+import { ProfitByHour } from '@/components/dashboard/profit-by-hour'
+import { WeekdayChart } from '@/components/dashboard/weekday-chart'
+import { BreakdownList } from '@/components/dashboard/breakdown-list'
 import {
   resolveRange,
   fmtRangeLabel,
@@ -19,7 +33,11 @@ import {
 import { getOwnerUserId } from '@/lib/owner'
 import { getCurrentOfferId } from '@/lib/offers'
 import { getActiveAdAccounts } from '@/lib/destinations'
-import { getAdClicksTotal, getAdSpendTotal } from '@/lib/meta-ads'
+import {
+  getAdClicksTotal,
+  getAdSpendTotal,
+  getAdSpendByHour,
+} from '@/lib/meta-ads'
 import {
   Card,
   CardContent,
@@ -32,24 +50,26 @@ import { formatCurrency, formatNumber, cn } from '@/lib/utils'
 async function getMetaData(
   range: DateRange,
   offerId: string | null
-): Promise<{ clicks: number; spend: number }> {
+): Promise<{ clicks: number; spend: number; spendByHour: number[] }> {
+  const zeros = { clicks: 0, spend: 0, spendByHour: new Array(24).fill(0) }
   const ownerId = await getOwnerUserId()
-  if (!ownerId) return { clicks: 0, spend: 0 }
+  if (!ownerId) return zeros
   const accounts = await getActiveAdAccounts(ownerId, offerId)
-  if (!accounts.length) return { clicks: 0, spend: 0 }
+  if (!accounts.length) return zeros
   const tz = range.tz ?? 0
   const localDate = (iso: string) =>
     new Date(new Date(iso).getTime() - tz * 60000).toISOString().slice(0, 10)
   const since = localDate(range.from)
   const until = localDate(range.to)
   try {
-    const [clicks, spend] = await Promise.all([
+    const [clicks, spend, spendByHour] = await Promise.all([
       getAdClicksTotal(accounts, since, until),
       getAdSpendTotal(accounts, since, until),
+      getAdSpendByHour(accounts, since, until),
     ])
-    return { clicks, spend }
+    return { clicks, spend, spendByHour }
   } catch {
-    return { clicks: 0, spend: 0 }
+    return zeros
   }
 }
 
@@ -57,18 +77,23 @@ function MiniCard({
   label,
   value,
   accent,
+  hint,
 }: {
   label: string
   value: string
   accent?: string
+  hint?: string
 }) {
   return (
     <Card>
       <CardContent className="py-3 px-4">
-        <p className="text-xs text-muted-foreground">{label}</p>
+        <p className={cn('text-xs', accent ? 'font-medium' : 'text-muted-foreground')}>
+          {label}
+        </p>
         <p className={cn('mt-0.5 text-lg font-semibold tabular', accent)}>
           {value}
         </p>
+        {hint && <p className="mt-0.5 text-[11px] text-muted-foreground">{hint}</p>}
       </CardContent>
     </Card>
   )
@@ -82,11 +107,30 @@ export default async function DashboardPage(props: {
   const offerId = await getCurrentOfferId()
 
   const supabase = await createClient()
-  const [meta, revenue, perDay, geo] = await Promise.all([
+  const [
+    meta,
+    revenue,
+    perDay,
+    geo,
+    payments,
+    approval,
+    products,
+    productsQty,
+    salesByHour,
+    weekday,
+    sources,
+  ] = await Promise.all([
     getMetaData(range, offerId),
     getRevenueStats(supabase, range, offerId),
     getEventsPerDay(supabase, range, offerId),
     getGeoBreakdown(supabase, range, offerId),
+    getPaymentBreakdown(supabase, range, offerId),
+    getApprovalRates(supabase, range, offerId),
+    getProductBreakdown(supabase, range, offerId),
+    getProductQtyBreakdown(supabase, range, offerId),
+    getSalesByHour(supabase, range, offerId),
+    getSalesByWeekday(supabase, range, offerId),
+    getSourceBreakdown(supabase, range, offerId),
   ])
   const stats = await getOverviewStats(supabase, range, meta.clicks, offerId)
 
@@ -96,6 +140,15 @@ export default async function DashboardPage(props: {
   const cpa =
     adSpend > 0 && revenue.paidCount > 0 ? adSpend / revenue.paidCount : null
   const arpu = revenue.paidCount > 0 ? revenue.revenue / revenue.paidCount : null
+  const netRevenue =
+    revenue.revenue - revenue.refundedAmount - revenue.chargebackAmount
+  const refundPct =
+    revenue.revenue > 0 ? (revenue.refundedAmount / revenue.revenue) * 100 : 0
+
+  const profitByHour = salesByHour.map((b) => ({
+    label: b.label,
+    profit: b.revenue - (meta.spendByHour[b.hour] ?? 0),
+  }))
 
   return (
     <>
@@ -193,22 +246,137 @@ export default async function DashboardPage(props: {
         </div>
       </div>
 
+      {/* ── Vendas por dia da semana + Vendas por pagamento ── */}
+      <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Vendas por Dia da Semana</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <WeekdayChart data={weekday} />
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Vendas por Pagamento</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <PaymentDonut data={payments} />
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* ── Vendas por horário ── */}
+      <Card className="mt-4">
+        <CardHeader>
+          <CardTitle className="text-base">Vendas por Horário</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <SalesByHour data={salesByHour} />
+        </CardContent>
+      </Card>
+
+      {/* ── Lucro por horário ── */}
+      <Card className="mt-4">
+        <CardHeader>
+          <CardTitle className="text-base">Lucro por Horário</CardTitle>
+          <CardDescription>
+            {adSpend > 0
+              ? 'Receita da hora menos o gasto em anúncios da hora.'
+              : 'Mostrando a receita por hora. Conecte o Meta Ads para ver o lucro/prejuízo real.'}
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <ProfitByHour data={profitByHour} />
+        </CardContent>
+      </Card>
+
+      {/* ── Cards financeiros ── */}
+      <div className="mt-4 grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <MiniCard
+          label="Faturamento Líquido Total"
+          value={formatCurrency(netRevenue)}
+          hint="receita − reembolsos − chargebacks"
+        />
+        <MiniCard
+          label="Reembolso"
+          value={`${refundPct.toFixed(1)}%`}
+          accent={refundPct > 0 ? 'text-destructive' : undefined}
+          hint={formatCurrency(revenue.refundedAmount)}
+        />
+        <MiniCard
+          label="Vendas chargeback"
+          value={formatCurrency(revenue.chargebackAmount)}
+          accent={revenue.chargebackAmount > 0 ? 'text-destructive' : undefined}
+          hint={`${formatNumber(revenue.chargebackCount)} venda(s)`}
+        />
+        <MiniCard
+          label="ROAS"
+          value={roi !== null ? roi.toFixed(2) : '—'}
+          accent={roi !== null ? (roi >= 1 ? 'text-success' : 'text-destructive') : undefined}
+          hint="retorno sobre o investimento"
+        />
+      </div>
+
+      {/* ── Taxa de aprovação + Vendas por fonte ── */}
+      <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Taxa de Aprovação</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <ApprovalRates data={approval} />
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Vendas por Fonte</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <BreakdownList data={sources} />
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* ── Vendas por produto (receita + quantidade) ── */}
+      <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Vendas por Produto</CardTitle>
+            <CardDescription>Por faturamento</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <ProductSales data={products} />
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Vendas por Produto</CardTitle>
+            <CardDescription>Por quantidade</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <BreakdownList data={productsQty} />
+          </CardContent>
+        </Card>
+      </div>
+
       {/* ── Eventos por dia ── */}
       <Card className="mt-4">
         <CardHeader>
           <CardTitle className="text-base">Eventos por dia</CardTitle>
-          <CardDescription>
-            {fmtRangeLabel(range)}
-          </CardDescription>
+          <CardDescription>{fmtRangeLabel(range)}</CardDescription>
         </CardHeader>
         <CardContent>
           <EventsChart data={perDay} />
         </CardContent>
       </Card>
 
-      {/* ── Geolocalização ── */}
+      {/* ── Geolocalização / mapa (por último) ── */}
       <div className="mt-6">
-        <h2 className="mb-1 text-base font-semibold">Geolocalização</h2>
+        <h2 className="mb-1 text-base font-semibold">Vendas por País</h2>
         <p className="mb-4 text-sm text-muted-foreground">
           {formatNumber(geo.located)} de {formatNumber(geo.total)} visitantes
           localizados pelo IP.
