@@ -4,7 +4,8 @@ import { getActiveAdAccounts } from '@/lib/destinations'
 import { getAdSpendTotal } from '@/lib/meta-ads'
 import { getOwnerUserId } from '@/lib/owner'
 import { PageHeader } from '@/components/dashboard/page-header'
-import { formatCurrency } from '@/lib/utils'
+import { Card, CardContent } from '@/components/ui/card'
+import { formatCurrency, cn } from '@/lib/utils'
 import { resolveRange } from '@/lib/date-range'
 import { OverviewFilter } from '@/components/dashboard/overview-filter'
 import { OfferCards, type OfferCardData } from './offer-cards'
@@ -118,6 +119,12 @@ export default async function OfertasPage(props: {
     })
   )
 
+  const totalRevenue = cards.reduce((s, c) => s + c.revenue, 0)
+  const totalSpend = cards.reduce((s, c) => s + c.spend, 0)
+  const totalLucro = totalRevenue - totalSpend
+  const totalRoi = totalSpend > 0 ? totalRevenue / totalSpend : null
+  const totalVendas = cards.reduce((s, c) => s + c.vendas, 0)
+
   return (
     <>
       <PageHeader
@@ -126,6 +133,79 @@ export default async function OfertasPage(props: {
       >
         <OverviewFilter basePath="/dashboard/ofertas" autoToday preset={preset} />
       </PageHeader>
+
+      {/* ── Resumo geral (todas as ofertas somadas) ── */}
+      <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <Card>
+          <CardContent className="py-4 px-5">
+            <p className="text-xs text-muted-foreground">Faturamento total</p>
+            <p className="mt-1 text-2xl font-semibold tabular text-success">
+              {formatCurrency(totalRevenue)}
+            </p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="py-4 px-5">
+            <p className="text-xs text-muted-foreground">Investimento total</p>
+            <p className="mt-1 text-2xl font-semibold tabular">
+              {formatCurrency(totalSpend)}
+            </p>
+          </CardContent>
+        </Card>
+        <Card
+          className={cn(
+            totalLucro > 0 && 'border-success/40',
+            totalLucro < 0 && 'border-destructive/40'
+          )}
+        >
+          <CardContent className="py-4 px-5">
+            <p
+              className={cn(
+                'text-xs font-medium',
+                totalLucro > 0
+                  ? 'text-success'
+                  : totalLucro < 0
+                    ? 'text-destructive'
+                    : 'text-muted-foreground'
+              )}
+            >
+              Lucro total
+            </p>
+            <p
+              className={cn(
+                'mt-1 text-2xl font-semibold tabular',
+                totalLucro > 0
+                  ? 'text-success'
+                  : totalLucro < 0
+                    ? 'text-destructive'
+                    : ''
+              )}
+            >
+              {formatCurrency(totalLucro)}
+            </p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="py-4 px-5">
+            <p className="text-xs text-muted-foreground">ROI geral</p>
+            <p
+              className={cn(
+                'mt-1 text-2xl font-semibold tabular',
+                totalRoi !== null
+                  ? totalRoi >= 1
+                    ? 'text-success'
+                    : 'text-destructive'
+                  : ''
+              )}
+            >
+              {totalRoi !== null ? `${totalRoi.toFixed(2)}x` : '—'}
+            </p>
+            <p className="mt-0.5 text-[11px] text-muted-foreground">
+              {totalVendas} venda(s)
+            </p>
+          </CardContent>
+        </Card>
+      </div>
 
       <OfferCards cards={cards} />
     </>
