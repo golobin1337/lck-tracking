@@ -1,0 +1,354 @@
+// ============================================================
+// Ingestão de compra — lógica compartilhada entre plataformas
+// (Wiapy, Hotmart, …). Cada rota de webhook normaliza o payload
+// para NormalizedPurchase e chama processPurchase().
+// ============================================================
+
+import { createAdminClient } from '@/lib/supabase/admin'
+import { getActivePixels, getActiveGa4Accounts } from '@/lib/destinations'
+import { hashEmail, hashPhone, hashText, digitsOnly } from '@/lib/hash'
+import { sendMetaEvent, type MetaUserData, type MetaCustomData } from '@/lib/meta'
+import { sendGA4Event } from '@/lib/ga4'
+import { splitName } from '@/lib/wiapy'
+import type { Visitor, Geo } from '@/types/database'
+
+export type NormalizedStatus =
+  | 'paid'
+  | 'unpaid'
+  | 'credit_card_declined'
+  | 'refunded'
+  | 'chargedback'
+
+export type NormalizedPurchase = {
+  platform: string
+  transactionId: string
+  status: NormalizedStatus
+  amountBrl: number | null // valor em BRL (dashboard)
+  amountOrig: number | null // valor na moeda original
+  currencyOrig: string // moeda original (BRL, USD, …)
+  paymentMethod: string | null
+  installments: number | null
+  productTitle: string | null
+  contentIds?: string[]
+  customer: { name?: string | null; email?: string | null; phone?: string | null }
+  tracking: {
+    utm_content?: string | null
+    fbp?: string | null
+    fbc?: string | null
+    ip?: string | null
+    useragent?: string | null
+    utm_source?: string | null
+    utm_medium?: string | null
+    utm_campaign?: string | null
+    utm_term?: string | null
+  }
+  rawPayload: unknown
+}
+
+type Settings = { currency?: string | null; test_event_code?: string | null } | null
+
+// fbc = "fb.1.<timestamp>.<fbclid>". O fbclid é constante do anúncio ao
+// checkout (o timestamp muda entre domínios), então serve de ponte.
+function extractFbclid(fbc?: string | null): string | null {
+  if (!fbc) return null
+  const parts = fbc.split('.')
+  return parts.length >= 4 ? parts.slice(3).join('.') : null
+}
+
+export type ProcessResult = {
+  ok: boolean
+  transaction_id: string
+  status: NormalizedStatus
+  match_type: string
+  conversion_dispatched: boolean
+}
+
+export async function processPurchase(
+  ownerId: string,
+  offerId: string,
+  settings: Settings,
+  p: NormalizedPurchase
+): Promise<ProcessResult> {
+  const admin = createAdminClient()
+
+  const transactionId = p.transactionId
+  const t = p.tracking
+  const emailHash = hashEmail(p.customer.email)
+  const phoneHash = hashPhone(p.customer.phone)
+
+  // ---- Vincular visitante / trck_user_id ----
+  const utmTrck = t.utm_content?.trim() || null
+  const trackFbp = t.fbp?.trim() || null
+  const trackFbclid = extractFbclid(t.fbc)
+  let visitor: Visitor | null = null
+  let matchType:
+    | 'trck_user_id'
+    | 'fbclid'
+    | 'fbp'
+    | 'email'
+    | 'phone'
+    | 'utm_content'
+    | 'none' = 'none'
+
+  if (utmTrck) {
+    const { data } = await admin
+      .from('visitors')
+      .select('*')
+      .eq('trck_user_id', utmTrck)
+      .eq('offer_id', offerId)
+      .maybeSingle()
+    if (data) {
+      visitor = data as Visitor
+      matchType = 'trck_user_id'
+    }
+  }
+  if (!visitor && trackFbclid) {
+    const { data } = await admin
+      .from('visitors')
+      .select('*')
+      .eq('offer_id', offerId)
+      .like('fbc', `%${trackFbclid}`)
+      .order('created_at', { ascending: false })
+      .limit(20)
+    const match = (data as Visitor[] | null)?.find(
+      (v) => extractFbclid(v.fbc) === trackFbclid
+    )
+    if (match) {
+      visitor = match
+      matchType = 'fbclid'
+    }
+  }
+  if (!visitor && trackFbp) {
+    const { data } = await admin
+      .from('visitors')
+      .select('*')
+      .eq('fbp', trackFbp)
+      .eq('offer_id', offerId)
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .maybeSingle()
+    if (data) {
+      visitor = data as Visitor
+      matchType = 'fbp'
+    }
+  }
+  if (!visitor && emailHash) {
+    const { data } = await admin
+      .from('visitors')
+      .select('*')
+      .eq('email_hash', emailHash)
+      .eq('offer_id', offerId)
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .maybeSingle()
+    if (data) {
+      visitor = data as Visitor
+      matchType = 'email'
+    }
+  }
+  if (!visitor && phoneHash) {
+    const { data } = await admin
+      .from('visitors')
+      .select('*')
+      .eq('phone_hash', phoneHash)
+      .eq('offer_id', offerId)
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .maybeSingle()
+    if (data) {
+      visitor = data as Visitor
+      matchType = 'phone'
+    }
+  }
+
+  const trckUserId = visitor?.trck_user_id ?? utmTrck
+  if (!visitor && utmTrck) matchType = 'utm_content'
+
+  // ---- Idempotência ----
+  const { data: existing } = await admin
+    .from('purchases')
+    .select('id, conversion_sent')
+    .eq('transaction_id', transactionId)
+    .maybeSingle()
+
+  const shouldDispatch =
+    p.status === 'paid' && existing?.conversion_sent !== true
+
+  const geo: Geo = visitor?.geo ?? null
+  const currencyBrl = 'BRL'
+
+  const purchaseRow: Record<string, unknown> = {
+    user_id: ownerId,
+    offer_id: offerId,
+    plataforma: p.platform,
+    transaction_id: transactionId,
+    trck_user_id: trckUserId,
+    email: p.customer.email ?? null,
+    email_hash: emailHash ?? null,
+    phone: digitsOnly(p.customer.phone),
+    phone_hash: phoneHash ?? null,
+    produto: p.productTitle ?? null,
+    valor: p.amountBrl,
+    moeda: currencyBrl,
+    valor_orig: p.amountOrig,
+    moeda_orig: p.currencyOrig,
+    status: p.status,
+    payment_method: p.paymentMethod ?? null,
+    installments: p.installments ?? null,
+    utm_source: t.utm_source ?? visitor?.utm_source ?? null,
+    utm_medium: t.utm_medium ?? visitor?.utm_medium ?? null,
+    utm_campaign: t.utm_campaign ?? visitor?.utm_campaign ?? null,
+    utm_term: t.utm_term ?? visitor?.utm_term ?? null,
+    utm_content: t.utm_content ?? visitor?.utm_content ?? null,
+    fbp: t.fbp ?? visitor?.fbp ?? null,
+    fbc: t.fbc ?? visitor?.fbc ?? null,
+    geo,
+    match_type: matchType,
+    ga_client_id: visitor?.ga_client_id ?? null,
+    webhook_raw: p.rawPayload as Record<string, unknown>,
+  }
+
+  // ---- Disparo da conversão (só em 'paid' e ainda não enviada) ----
+  if (shouldDispatch) {
+    const { first, last } = splitName(p.customer.name)
+
+    const userData: MetaUserData = {
+      em: emailHash ?? undefined,
+      ph: phoneHash ?? undefined,
+      fn: hashText(first),
+      ln: hashText(last),
+      ct: hashText(geo?.city ?? null),
+      st: hashText(geo?.state ?? null),
+      country: hashText(geo?.country ?? null),
+      external_id: trckUserId ? hashText(trckUserId) : undefined,
+      fbp: t.fbp ?? visitor?.fbp ?? undefined,
+      fbc: t.fbc ?? visitor?.fbc ?? undefined,
+      client_ip_address: t.ip ?? visitor?.ip ?? undefined,
+      client_user_agent: t.useragent ?? visitor?.user_agent ?? undefined,
+    }
+
+    const customData: MetaCustomData = {
+      value: p.amountBrl ?? undefined,
+      currency: currencyBrl,
+      ...(p.contentIds?.length ? { content_ids: p.contentIds } : {}),
+      ...(p.productTitle ? { content_name: p.productTitle } : {}),
+      content_type: 'product',
+    }
+
+    const pixels = await getActivePixels(ownerId, offerId)
+    const metaResponses: unknown[] = []
+    for (const pixel of pixels) {
+      const r = await sendMetaEvent(
+        { pixel_id: pixel.pixel_id, token: pixel.token },
+        {
+          event_name: 'Purchase',
+          event_id: transactionId,
+          event_time: Math.floor(Date.now() / 1000),
+          action_source: 'website',
+          user_data: userData,
+          custom_data: customData,
+        },
+        settings?.test_event_code ?? undefined
+      )
+      metaResponses.push({
+        pixel_id: pixel.pixel_id,
+        label: pixel.label,
+        status: r.status,
+        ok: r.ok,
+        response: r.response,
+      })
+    }
+
+    const ga4Responses: unknown[] = []
+    const clientId = visitor?.ga_client_id
+    if (clientId) {
+      const accounts = await getActiveGa4Accounts(ownerId, offerId)
+      for (const acc of accounts) {
+        const r = await sendGA4Event(
+          { measurement_id: acc.measurement_id, api_secret: acc.api_secret },
+          {
+            client_id: clientId,
+            events: [
+              {
+                name: 'purchase',
+                params: {
+                  transaction_id: transactionId,
+                  value: p.amountBrl ?? 0,
+                  currency: currencyBrl,
+                  items: [
+                    {
+                      item_name: p.productTitle ?? 'produto',
+                      price: p.amountBrl ?? 0,
+                      quantity: 1,
+                    },
+                  ],
+                  ...(visitor?.ga_session_id
+                    ? { session_id: visitor.ga_session_id }
+                    : {}),
+                  engagement_time_msec: 1,
+                },
+              },
+            ],
+          }
+        )
+        ga4Responses.push({
+          measurement_id: acc.measurement_id,
+          label: acc.label,
+          status: r.status,
+          ok: r.ok,
+          response: r.response,
+        })
+      }
+    }
+
+    purchaseRow.conversion_sent = true
+    purchaseRow.meta_event_id = transactionId
+    purchaseRow.response_meta = pixels.length ? metaResponses : null
+    purchaseRow.response_ga4 = clientId && ga4Responses.length ? ga4Responses : null
+  }
+
+  // ---- UPSERT idempotente ----
+  const { error: upsertError } = await admin
+    .from('purchases')
+    .upsert(purchaseRow, { onConflict: 'transaction_id' })
+
+  if (upsertError) throw new Error(upsertError.message)
+
+  // Registra o Purchase na timeline de Eventos (só quando pago).
+  if (p.status === 'paid') {
+    const evPrefix = p.platform === 'wiapy' ? 'wh' : p.platform
+    await admin.from('events_log').upsert(
+      {
+        user_id: ownerId,
+        offer_id: offerId,
+        trck_user_id: trckUserId,
+        event_name: 'Purchase',
+        event_id: `${evPrefix}-${transactionId}`,
+        utm_source: visitor?.utm_source ?? t.utm_source ?? null,
+        utm_medium: visitor?.utm_medium ?? t.utm_medium ?? null,
+        utm_campaign: visitor?.utm_campaign ?? t.utm_campaign ?? null,
+        utm_term: visitor?.utm_term ?? t.utm_term ?? null,
+        utm_content: visitor?.utm_content ?? t.utm_content ?? null,
+        ip: visitor?.ip ?? t.ip ?? null,
+        geo,
+        payload_meta: {
+          source: p.platform,
+          transaction_id: transactionId,
+          value: p.amountBrl,
+          currency: currencyBrl,
+          produto: p.productTitle ?? null,
+          payment_method: p.paymentMethod ?? null,
+        },
+      },
+      { onConflict: 'event_id', ignoreDuplicates: true }
+    )
+  }
+
+  return {
+    ok: true,
+    transaction_id: transactionId,
+    status: p.status,
+    match_type: matchType,
+    conversion_dispatched: shouldDispatch,
+  }
+}

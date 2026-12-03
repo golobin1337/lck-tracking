@@ -132,6 +132,19 @@ export async function generateOfferWebhookToken(id: string): Promise<string> {
   return token
 }
 
+export async function generateOfferHotmartToken(id: string): Promise<string> {
+  const userId = await requireUserId()
+  const admin = createAdminClient()
+  const token = 'hmk_' + randomBytes(24).toString('hex')
+  await admin
+    .from('offers')
+    .update({ hotmart_token: token })
+    .eq('id', id)
+    .eq('user_id', userId)
+  revalidatePath(PATH)
+  return token
+}
+
 export async function assignIntegrationOffer(
   kind: 'pixel' | 'ga4' | 'ad',
   id: string,

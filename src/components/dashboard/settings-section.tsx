@@ -9,45 +9,143 @@ import { Label } from '@/components/ui/label'
 import {
   saveSettings,
   generateOfferWebhookToken,
+  generateOfferHotmartToken,
 } from '@/app/dashboard/configuracoes/actions'
+
+function TokenRow({
+  title,
+  description,
+  token,
+  onGenerate,
+  url,
+  pending,
+  note,
+}: {
+  title: string
+  description: React.ReactNode
+  token: string | null
+  onGenerate: () => void
+  url: string
+  pending: boolean
+  note?: React.ReactNode
+}) {
+  const [reveal, setReveal] = React.useState(false)
+  const [copied, setCopied] = React.useState<string | null>(null)
+
+  function copy(text: string, which: string) {
+    navigator.clipboard?.writeText(text)
+    setCopied(which)
+    setTimeout(() => setCopied(null), 1500)
+  }
+
+  const masked = token
+    ? token.slice(0, 6) + '••••••••••••' + token.slice(-4)
+    : null
+
+  return (
+    <div>
+      <Label>{title}</Label>
+      <p className="mb-2 text-xs text-muted-foreground">{description}</p>
+      {token ? (
+        <div className="flex flex-wrap items-center gap-2">
+          <code className="rounded-md border border-border bg-background/60 px-3 py-2 font-mono text-xs">
+            {reveal ? token : masked}
+          </code>
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={() => setReveal((v) => !v)}
+            title={reveal ? 'Ocultar' : 'Revelar'}
+          >
+            {reveal ? <EyeOff /> : <Eye />}
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={() => copy(token, 'token')}
+            title="Copiar token"
+          >
+            {copied === 'token' ? <Check className="text-success" /> : <Copy />}
+          </Button>
+          <Button variant="outline" size="sm" onClick={onGenerate} disabled={pending}>
+            {pending ? <LoaderCircle className="animate-spin" /> : <RefreshCw />}
+            Gerar novo
+          </Button>
+        </div>
+      ) : (
+        <Button onClick={onGenerate} disabled={pending}>
+          {pending && <LoaderCircle className="animate-spin" />}
+          Gerar token
+        </Button>
+      )}
+
+      {url && (
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <span className="text-xs text-muted-foreground">URL:</span>
+          <code className="rounded-md border border-border bg-background/60 px-2 py-1 font-mono text-xs">
+            {url}
+          </code>
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={() => copy(url, 'url')}
+            title="Copiar URL"
+          >
+            {copied === 'url' ? <Check className="text-success" /> : <Copy />}
+          </Button>
+        </div>
+      )}
+
+      {note && <div className="mt-2 text-xs text-muted-foreground">{note}</div>}
+    </div>
+  )
+}
 
 export function SettingsSection({
   offerId,
   offerName,
   webhookToken,
+  hotmartToken,
   currency,
   testEventCode,
 }: {
   offerId: string | null
   offerName: string
   webhookToken: string | null
+  hotmartToken: string | null
   currency: string
   testEventCode: string | null
 }) {
   const router = useRouter()
-  const [token, setToken] = React.useState(webhookToken)
-  const [reveal, setReveal] = React.useState(false)
-  const [copied, setCopied] = React.useState(false)
+  const [wToken, setWToken] = React.useState(webhookToken)
+  const [hToken, setHToken] = React.useState(hotmartToken)
   const [saved, setSaved] = React.useState(false)
   const [pending, startTransition] = React.useTransition()
-  const [webhookUrl, setWebhookUrl] = React.useState('')
+  const [origin, setOrigin] = React.useState('')
 
   React.useEffect(() => {
-    setWebhookUrl(`${window.location.origin}/api/webhook/compra`)
+    setOrigin(window.location.origin)
   }, [])
 
-  // Atualiza o token exibido ao trocar de oferta.
   React.useEffect(() => {
-    setToken(webhookToken)
-    setReveal(false)
-  }, [webhookToken, offerId])
+    setWToken(webhookToken)
+    setHToken(hotmartToken)
+  }, [webhookToken, hotmartToken, offerId])
 
-  function onGenerate() {
+  function genWiapy() {
     if (!offerId) return
     startTransition(async () => {
       const t = await generateOfferWebhookToken(offerId)
-      setToken(t)
-      setReveal(true)
+      setWToken(t)
+      router.refresh()
+    })
+  }
+
+  function genHotmart() {
+    if (!offerId) return
+    startTransition(async () => {
+      const t = await generateOfferHotmartToken(offerId)
+      setHToken(t)
       router.refresh()
     })
   }
@@ -63,87 +161,51 @@ export function SettingsSection({
     })
   }
 
-  function copy(text: string) {
-    navigator.clipboard?.writeText(text)
-    setCopied(true)
-    setTimeout(() => setCopied(false), 1500)
-  }
-
-  const masked = token
-    ? token.slice(0, 6) + '••••••••••••' + token.slice(-4)
-    : null
-
   return (
     <div className="flex flex-col gap-6">
-      {/* Webhook token */}
-      <div>
-        <Label>Token do webhook (Wiapy) — oferta {offerName}</Label>
-        <p className="mb-2 text-xs text-muted-foreground">
-          Este token é da oferta <b>{offerName}</b>. Cadastre ele + a URL abaixo
-          no checkout Wiapy <b>desta</b> oferta (header Authorization).
-        </p>
-        {token ? (
-          <div className="flex flex-wrap items-center gap-2">
-            <code className="rounded-md border border-border bg-background/60 px-3 py-2 font-mono text-xs">
-              {reveal ? token : masked}
-            </code>
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={() => setReveal((v) => !v)}
-              title={reveal ? 'Ocultar' : 'Revelar'}
-            >
-              {reveal ? <EyeOff /> : <Eye />}
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={() => copy(token)}
-              title="Copiar token"
-            >
-              {copied ? <Check className="text-success" /> : <Copy />}
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={onGenerate}
-              disabled={pending}
-            >
-              {pending ? (
-                <LoaderCircle className="animate-spin" />
-              ) : (
-                <RefreshCw />
-              )}
-              Gerar novo
-            </Button>
-          </div>
-        ) : (
-          <Button onClick={onGenerate} disabled={pending}>
-            {pending && <LoaderCircle className="animate-spin" />}
-            Gerar token
-          </Button>
-        )}
+      <TokenRow
+        title={`Wiapy — oferta ${offerName}`}
+        description={
+          <>
+            Cadastre este token + a URL abaixo no checkout Wiapy <b>desta</b>{' '}
+            oferta (header <b>Authorization</b>). Valores em BRL.
+          </>
+        }
+        token={wToken}
+        onGenerate={genWiapy}
+        url={origin ? `${origin}/api/webhook/compra` : ''}
+        pending={pending}
+      />
 
-        {webhookUrl && (
-          <div className="mt-3 flex flex-wrap items-center gap-2">
-            <span className="text-xs text-muted-foreground">URL:</span>
-            <code className="rounded-md border border-border bg-background/60 px-2 py-1 font-mono text-xs">
-              {webhookUrl}
-            </code>
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={() => copy(webhookUrl)}
-              title="Copiar URL"
-            >
-              <Copy />
-            </Button>
-          </div>
-        )}
+      <div className="border-t border-border pt-5">
+        <TokenRow
+          title={`Hotmart — oferta ${offerName}`}
+          description={
+            <>
+              Na Hotmart → <b>Ferramentas → Webhook (Postback) 2.0</b>, cadastre a
+              URL abaixo. A Hotmart envia o token no header{' '}
+              <b>X-HOTMART-HOTTOK</b> — cole este valor lá.
+            </>
+          }
+          token={hToken}
+          onGenerate={genHotmart}
+          url={origin ? `${origin}/api/webhook/hotmart` : ''}
+          pending={pending}
+          note={
+            <>
+              Atribuição: coloque <code className="font-mono">lck.id</code> no
+              campo <b>sck</b> da URL do checkout da Hotmart (ex.:{' '}
+              <code className="font-mono">?sck=&lt;lck.id&gt;</code>). Vendas em
+              moeda estrangeira são convertidas para BRL no dashboard.
+            </>
+          }
+        />
       </div>
 
-      {/* Currency + test event code */}
-      <form onSubmit={onSave} className="flex flex-wrap items-end gap-3">
+      <form
+        onSubmit={onSave}
+        className="flex flex-wrap items-end gap-3 border-t border-border pt-5"
+      >
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="currency">Moeda</Label>
           <Input

@@ -24,7 +24,9 @@ export default async function ConfiguracoesPage() {
         .from('settings')
         .select('currency, test_event_code, fb_app_id, fb_app_secret_enc')
         .maybeSingle(),
-      supabase.from('offers').select('id, name, slug, webhook_token'),
+      supabase
+        .from('offers')
+        .select('id, name, slug, webhook_token, hotmart_token'),
       getCurrentOffer(),
       supabase
         .from('meta_pixels')
@@ -173,6 +175,7 @@ export default async function ConfiguracoesPage() {
               offerId={current?.id ?? null}
               offerName={current?.name ?? '—'}
               webhookToken={currentFull?.webhook_token ?? null}
+              hotmartToken={currentFull?.hotmart_token ?? null}
               currency={settings?.currency ?? 'BRL'}
               testEventCode={settings?.test_event_code ?? null}
             />
