@@ -101,7 +101,7 @@ export default async function CampanhasPage(props: {
 
   const offerId = await getCurrentOfferId()
   const accounts = user ? await getActiveAdAccounts(user.id, offerId) : []
-  const preset = (sp.preset as DatePreset) || 'last_30d'
+  const preset = (sp.preset as DatePreset) || 'today'
   const selected = sp.account && sp.account !== 'all' ? sp.account : 'all'
   const force = sp.refresh === '1'
   const levelCfg =
