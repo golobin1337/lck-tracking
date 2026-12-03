@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
+import { Info } from 'lucide-react'
 import { formatCurrency, formatNumber, cn } from '@/lib/utils'
 import { toggleAdStatus } from '@/app/dashboard/campanhas/actions'
 
@@ -10,6 +11,7 @@ export type FlatCampaign = {
   name: string
   status: string
   budget: number | null
+  budgetType?: 'daily' | 'lifetime' | null
   spend: number
   revenue: number
   sales: number
@@ -130,41 +132,61 @@ export function CampaignsFlat({
   const freq = (imp: number, reach: number) => (reach > 0 ? imp / reach : null)
   const arpu = (rev: number, s: number) => (s > 0 ? rev / s : null)
 
-  const Head = ({ children, right }: { children: React.ReactNode; right?: boolean }) => (
+  const Head = ({
+    children,
+    right,
+    hint,
+  }: {
+    children: React.ReactNode
+    right?: boolean
+    hint?: string
+  }) => (
     <th
       className={cn(
         'whitespace-nowrap px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground',
         right ? 'text-right' : 'text-left'
       )}
     >
-      {children}
+      <span
+        className={cn(
+          'inline-flex items-center gap-1',
+          right && 'flex-row-reverse'
+        )}
+      >
+        {children}
+        {hint && (
+          <span title={hint} className="inline-flex cursor-help">
+            <Info className="size-3 opacity-50" aria-label={hint} />
+          </span>
+        )}
+      </span>
     </th>
   )
 
   return (
     <div className="overflow-hidden rounded-xl border border-border">
       <div className="overflow-x-auto">
-        <table className="w-full text-sm">
+        <table className="w-full text-sm [&_td:not(:first-child)]:border-l [&_td:not(:first-child)]:border-border/20 [&_th:not(:first-child)]:border-l [&_th:not(:first-child)]:border-border/20">
           <thead>
             <tr className="border-b border-border bg-secondary/40">
               <Head>Status</Head>
               <Head>{nameLabel}</Head>
-              <Head right>Lucro</Head>
-              <Head right>Orçamento</Head>
-              <Head right>Gastos</Head>
-              <Head right>Faturamento</Head>
-              <Head right>Vendas</Head>
-              <Head right>ROI</Head>
-              <Head right>CPA</Head>
-              <Head right>IC</Head>
-              <Head right>Cliques</Head>
-              <Head right>ARPU</Head>
-              <Head right>CPC</Head>
-              <Head right>CTR</Head>
-              <Head right>CPM</Head>
-              <Head right>Hook</Head>
-              <Head right>Hold Rate</Head>
-              <Head right>Frequência</Head>
+              <Head right hint="Faturamento menos gastos com anúncios">Lucro</Head>
+              <Head right hint="Orçamento configurado (diário ou total)">Orçamento</Head>
+              <Head right hint="Valor investido em anúncios no período">Gastos</Head>
+              <Head right hint="Receita das vendas atribuídas">Faturamento</Head>
+              <Head right hint="Número de vendas aprovadas">Vendas</Head>
+              <Head right hint="Retorno sobre investimento (faturamento ÷ gastos)">ROI</Head>
+              <Head right hint="Custo por aquisição (gastos ÷ vendas)">CPA</Head>
+              <Head right hint="Initiate Checkout — checkouts iniciados">IC</Head>
+              <Head right hint="Cliques no link do anúncio">Cliques</Head>
+              <Head right hint="Receita média por venda">ARPU</Head>
+              <Head right hint="Custo por clique">CPC</Head>
+              <Head right hint="Taxa de cliques (cliques ÷ impressões)">CTR</Head>
+              <Head right hint="Custo por mil impressões">CPM</Head>
+              <Head right hint="Retenção nos 3 primeiros segundos do vídeo">Hook</Head>
+              <Head right hint="Taxa de ThruPlay sobre views de 3s">Hold Rate</Head>
+              <Head right hint="Impressões ÷ alcance">Frequência</Head>
             </tr>
           </thead>
           <tbody>
@@ -202,7 +224,12 @@ export function CampaignsFlat({
                   </td>
                   <td className="px-4 py-4 text-right">
                     {r.budget && r.budget > 0 ? (
-                      <Money v={r.budget} />
+                      <div className="flex flex-col items-end leading-tight">
+                        <Money v={r.budget} />
+                        <span className="text-[11px] text-muted-foreground">
+                          {r.budgetType === 'lifetime' ? 'Total' : 'Diário'}
+                        </span>
+                      </div>
                     ) : (
                       <span className="text-muted-foreground">—</span>
                     )}

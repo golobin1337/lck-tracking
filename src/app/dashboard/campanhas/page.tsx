@@ -1,5 +1,11 @@
 import Link from 'next/link'
-import { RefreshCw } from 'lucide-react'
+import {
+  RefreshCw,
+  Building2,
+  FolderPlus,
+  LayoutGrid,
+  MonitorSmartphone,
+} from 'lucide-react'
 import { createClient } from '@/lib/supabase/server'
 import { getCurrentOfferId } from '@/lib/offers'
 import { getActiveAdAccounts } from '@/lib/destinations'
@@ -29,11 +35,16 @@ type SP = {
 }
 
 type Level = 'account' | 'campaign' | 'adset' | 'ad'
-const LEVELS: { value: Level; label: string; column: 'utm_campaign' | 'utm_medium' | 'utm_content' }[] = [
-  { value: 'account', label: 'Contas', column: 'utm_campaign' },
-  { value: 'campaign', label: 'Campanhas', column: 'utm_campaign' },
-  { value: 'adset', label: 'Conjuntos', column: 'utm_medium' },
-  { value: 'ad', label: 'Anúncios', column: 'utm_content' },
+const LEVELS: {
+  value: Level
+  label: string
+  column: 'utm_campaign' | 'utm_medium' | 'utm_content'
+  icon: typeof Building2
+}[] = [
+  { value: 'account', label: 'Contas', column: 'utm_campaign', icon: Building2 },
+  { value: 'campaign', label: 'Campanhas', column: 'utm_campaign', icon: FolderPlus },
+  { value: 'adset', label: 'Conjuntos', column: 'utm_medium', icon: LayoutGrid },
+  { value: 'ad', label: 'Anúncios', column: 'utm_content', icon: MonitorSmartphone },
 ]
 
 // Converte o date_preset do Meta num intervalo de datas (BRT, UTC-3) para
@@ -255,6 +266,8 @@ export default async function CampanhasPage(props: {
         name: g.name,
         status: campMeta[g.id]?.status ?? '',
         budget: level === 'campaign' ? campMeta[g.id]?.budget ?? null : null,
+        budgetType:
+          level === 'campaign' ? campMeta[g.id]?.budgetType ?? null : null,
         spend: g.spend,
         clicks: g.clicks,
         impressions: g.impressions,
@@ -310,21 +323,26 @@ export default async function CampanhasPage(props: {
         </Button>
       </PageHeader>
 
-      {/* Abas por nível */}
-      <div className="mb-4 flex gap-1 border-b border-border">
-        {LEVELS.map((l) => (
-          <Link
-            key={l.value}
-            href={hrefWith({ level: l.value })}
-            className={`-mb-px border-b-2 px-4 py-2 text-sm font-medium transition-colors ${
-              level === l.value
-                ? 'border-primary text-primary'
-                : 'border-transparent text-muted-foreground hover:text-foreground'
-            }`}
-          >
-            {l.label}
-          </Link>
-        ))}
+      {/* Abas por nível (estilo UTMify: pills com ícone) */}
+      <div className="mb-4 flex flex-wrap gap-2">
+        {LEVELS.map((l) => {
+          const Icon = l.icon
+          const active = level === l.value
+          return (
+            <Link
+              key={l.value}
+              href={hrefWith({ level: l.value })}
+              className={`inline-flex items-center gap-2 rounded-lg border px-4 py-2 text-sm font-medium transition-colors ${
+                active
+                  ? 'border-primary/50 bg-primary/10 text-primary'
+                  : 'border-border bg-card/40 text-muted-foreground hover:border-border hover:bg-secondary/40 hover:text-foreground'
+              }`}
+            >
+              <Icon className="size-4" />
+              {l.label}
+            </Link>
+          )
+        })}
       </div>
 
       {/* Filtros */}

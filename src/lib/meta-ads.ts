@@ -373,7 +373,11 @@ export async function getAdSpendByHour(
 }
 
 // ---- Metadados (status + orçamento) de campanhas, conjuntos e anúncios ----
-export type CampaignMeta = { status: string; budget: number | null }
+export type CampaignMeta = {
+  status: string
+  budget: number | null
+  budgetType: 'daily' | 'lifetime' | null
+}
 const campMetaCache = new Map<
   string,
   { map: Record<string, CampaignMeta>; fetchedAt: number }
@@ -409,20 +413,25 @@ async function fetchCampaignMetaAccount(account: {
     const rate = await fxToBrl(body?.currency)
     const map: Record<string, CampaignMeta> = {}
     for (const c of body?.campaigns?.data ?? []) {
-      const cents = Number(c.daily_budget ?? c.lifetime_budget ?? 0)
+      const dailyCents = Number(c.daily_budget ?? 0)
+      const lifeCents = Number(c.lifetime_budget ?? 0)
+      const cents = dailyCents || lifeCents
       map[String(c.id)] = {
         status: String(c.effective_status ?? ''),
         budget: cents > 0 ? (cents / 100) * rate : null,
+        budgetType: dailyCents > 0 ? 'daily' : lifeCents > 0 ? 'lifetime' : null,
       }
       for (const as of c.adsets?.data ?? []) {
         map[String(as.id)] = {
           status: String(as.effective_status ?? ''),
           budget: null,
+          budgetType: null,
         }
         for (const ad of as.ads?.data ?? []) {
           map[String(ad.id)] = {
             status: String(ad.effective_status ?? ''),
             budget: null,
+            budgetType: null,
           }
         }
       }
