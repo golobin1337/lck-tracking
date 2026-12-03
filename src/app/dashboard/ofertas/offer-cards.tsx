@@ -1,6 +1,7 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
+import { ArrowUpRight } from 'lucide-react'
 import { formatCurrency, formatNumber, cn } from '@/lib/utils'
 
 export type OfferCardData = {
@@ -112,7 +113,9 @@ export function OfferCards({ cards }: { cards: OfferCardData[] }) {
           onClick={() => openOffer(card.id)}
           title={`Abrir dashboard de ${card.name}`}
           className={cn(
-            'group relative overflow-hidden rounded-xl border p-5 text-left transition-colors hover:border-primary/50',
+            'group relative cursor-pointer overflow-hidden rounded-xl border p-5 text-left transition-all duration-200',
+            'hover:-translate-y-1 hover:border-primary/60 hover:shadow-xl hover:shadow-primary/10',
+            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 active:translate-y-0',
             card.lucro > 0
               ? 'border-success/30 bg-success/[0.03]'
               : 'border-border bg-card/60'
@@ -120,8 +123,9 @@ export function OfferCards({ cards }: { cards: OfferCardData[] }) {
         >
           {/* Header */}
           <div className="mb-3 flex items-start justify-between">
-            <div>
+            <div className="flex items-center gap-1.5">
               <h3 className="text-base font-semibold">{card.name}</h3>
+              <ArrowUpRight className="size-4 -translate-x-1 text-primary opacity-0 transition-all duration-200 group-hover:translate-x-0 group-hover:opacity-100" />
             </div>
             <div className="text-right">
               <span className="text-[11px] uppercase tracking-wide text-muted-foreground">
