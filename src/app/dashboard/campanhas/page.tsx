@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { DollarSign, TrendingUp, Target, RefreshCw } from 'lucide-react'
+import { RefreshCw } from 'lucide-react'
 import { createClient } from '@/lib/supabase/server'
 import { getCurrentOfferId } from '@/lib/offers'
 import { getActiveAdAccounts } from '@/lib/destinations'
@@ -11,7 +11,6 @@ import {
   type DatePreset,
 } from '@/lib/meta-ads'
 import { PageHeader } from '@/components/dashboard/page-header'
-import { StatCard } from '@/components/dashboard/stat-card'
 import {
   CampaignsFlat,
   type FlatCampaign,
@@ -20,7 +19,6 @@ import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
-import { formatCurrency } from '@/lib/utils'
 
 type SP = {
   account?: string
@@ -273,11 +271,7 @@ export default async function CampanhasPage(props: {
   const q = (sp.q ?? '').trim().toLowerCase()
   if (q) flatRows = flatRows.filter((r) => r.name.toLowerCase().includes(q))
 
-  const totalSpend = flatRows.reduce((s, r) => s + r.spend, 0)
-  const totalRevenue = flatRows.reduce((s, r) => s + r.revenue, 0)
   const totalSales = flatRows.reduce((s, r) => s + r.sales, 0)
-  const roas = totalSpend > 0 ? totalRevenue / totalSpend : null
-  const cpa = totalSales > 0 ? totalSpend / totalSales : null
   const untracked = Math.max(0, (paidCountRes.count ?? 0) - totalSales)
 
   const hrefWith = (patch: Partial<SP>) => {
@@ -405,33 +399,6 @@ export default async function CampanhasPage(props: {
           </CardContent>
         </Card>
       )}
-
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard
-          label="Investimento"
-          value={formatCurrency(totalSpend)}
-          icon={DollarSign}
-          accent="text-amber"
-        />
-        <StatCard
-          label="Receita atribuída"
-          value={formatCurrency(totalRevenue)}
-          icon={DollarSign}
-          accent="text-success"
-        />
-        <StatCard
-          label="ROAS"
-          value={roas !== null ? `${roas.toFixed(2)}x` : '—'}
-          icon={TrendingUp}
-          accent="text-primary"
-        />
-        <StatCard
-          label="CPA"
-          value={cpa !== null ? formatCurrency(cpa) : '—'}
-          icon={Target}
-          accent="text-cyan"
-        />
-      </div>
 
       <p className="mt-3 text-xs text-muted-foreground">
         Última atualização: {lastUpdate}
