@@ -440,11 +440,9 @@ export default async function CampanhasPage(props: {
         {' · '}cache de 30 min, rate limit conservador
       </p>
 
-      <Card className="mt-3">
-        <CardContent className="pt-5">
-          <CampaignsFlat rows={flatRows} nameLabel={levelCfg.label.slice(0, -1)} />
-        </CardContent>
-      </Card>
+      <div className="mt-3">
+        <CampaignsFlat rows={flatRows} nameLabel={levelCfg.label.slice(0, -1)} />
+      </div>
     </>
   )
 }
