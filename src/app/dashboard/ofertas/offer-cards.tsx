@@ -1,6 +1,7 @@
 'use client'
 
-import { formatCurrency, cn } from '@/lib/utils'
+import { useRouter } from 'next/navigation'
+import { formatCurrency, formatNumber, cn } from '@/lib/utils'
 
 export type OfferCardData = {
   id: string
@@ -10,6 +11,9 @@ export type OfferCardData = {
   spend: number
   lucro: number
   roi: number | null
+  vendas: number
+  ticket: number | null
+  cpa: number | null
   spark: { day: string; value: number }[]
 }
 
@@ -72,7 +76,18 @@ function ProgressBar({
   )
 }
 
+function Stat({ label, value }: { label: string; value: string }) {
+  return (
+    <div>
+      <p className="text-[11px] text-muted-foreground">{label}</p>
+      <p className="tabular text-sm font-semibold">{value}</p>
+    </div>
+  )
+}
+
 export function OfferCards({ cards }: { cards: OfferCardData[] }) {
+  const router = useRouter()
+
   if (cards.length === 0) {
     return (
       <p className="py-12 text-center text-sm text-muted-foreground">
@@ -83,13 +98,21 @@ export function OfferCards({ cards }: { cards: OfferCardData[] }) {
 
   const globalMax = Math.max(...cards.map((c) => Math.max(c.revenue, c.spend)), 1)
 
+  function openOffer(id: string) {
+    document.cookie = `lck_offer=${id}; path=/; max-age=${60 * 60 * 24 * 365}; SameSite=Lax`
+    router.push('/dashboard')
+  }
+
   return (
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
       {cards.map((card) => (
-        <div
+        <button
           key={card.id}
+          type="button"
+          onClick={() => openOffer(card.id)}
+          title={`Abrir dashboard de ${card.name}`}
           className={cn(
-            'group relative overflow-hidden rounded-xl border p-5 transition-colors',
+            'group relative overflow-hidden rounded-xl border p-5 text-left transition-colors hover:border-primary/50',
             card.lucro > 0
               ? 'border-success/30 bg-success/[0.03]'
               : 'border-border bg-card/60'
@@ -152,7 +175,20 @@ export function OfferCards({ cards }: { cards: OfferCardData[] }) {
               color="bg-muted-foreground"
             />
           </div>
-        </div>
+
+          {/* Métricas */}
+          <div className="mt-4 grid grid-cols-3 gap-2 border-t border-border/60 pt-3">
+            <Stat label="Vendas" value={formatNumber(card.vendas)} />
+            <Stat
+              label="Ticket médio"
+              value={card.ticket !== null ? formatCurrency(card.ticket) : '—'}
+            />
+            <Stat
+              label="CPA"
+              value={card.cpa !== null ? formatCurrency(card.cpa) : '—'}
+            />
+          </div>
+        </button>
       ))}
     </div>
   )

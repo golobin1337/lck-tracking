@@ -59,10 +59,9 @@ export default async function OfertasPage(props: {
             .eq('offer_id', offer.id)
             .gte('created_at', range.from)
             .lte('created_at', range.to)
-          return (data ?? []).reduce(
-            (s, r) => s + Number(r.valor ?? 0),
-            0
-          )
+          const rows = data ?? []
+          const sum = rows.reduce((s, r) => s + Number(r.valor ?? 0), 0)
+          return { sum, count: rows.length }
         })(),
         getActiveAdAccounts(user.id, offer.id),
         (async () => {
@@ -96,17 +95,24 @@ export default async function OfertasPage(props: {
           )
         : 0
 
-      const lucro = revenueRes - spend
-      const roi = spend > 0 ? revenueRes / spend : null
+      const revenue = revenueRes.sum
+      const vendas = revenueRes.count
+      const lucro = revenue - spend
+      const roi = spend > 0 ? revenue / spend : null
+      const ticket = vendas > 0 ? revenue / vendas : null
+      const cpa = spend > 0 && vendas > 0 ? spend / vendas : null
 
       return {
         id: offer.id,
         name: offer.name,
         slug: offer.slug,
-        revenue: revenueRes,
+        revenue,
         spend,
         lucro,
         roi,
+        vendas,
+        ticket,
+        cpa,
         spark: sparkData,
       }
     })
