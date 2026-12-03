@@ -132,17 +132,21 @@ export async function generateOfferWebhookToken(id: string): Promise<string> {
   return token
 }
 
-export async function generateOfferHotmartToken(id: string): Promise<string> {
+// A Hotmart gera o hottok e envia no header X-HOTMART-HOTTOK.
+// O usuário cola aqui o valor que a Hotmart mostrou.
+export async function saveOfferHotmartToken(
+  id: string,
+  token: string
+): Promise<void> {
   const userId = await requireUserId()
   const admin = createAdminClient()
-  const token = 'hmk_' + randomBytes(24).toString('hex')
+  const t = token.trim() || null
   await admin
     .from('offers')
-    .update({ hotmart_token: token })
+    .update({ hotmart_token: t })
     .eq('id', id)
     .eq('user_id', userId)
   revalidatePath(PATH)
-  return token
 }
 
 export async function assignIntegrationOffer(

@@ -9,7 +9,7 @@ import { Label } from '@/components/ui/label'
 import {
   saveSettings,
   generateOfferWebhookToken,
-  generateOfferHotmartToken,
+  saveOfferHotmartToken,
 } from '@/app/dashboard/configuracoes/actions'
 
 function TokenRow({
@@ -101,6 +101,94 @@ function TokenRow({
   )
 }
 
+// Variante onde o usuário COLA um token gerado pela plataforma (ex.: hottok).
+function PasteTokenRow({
+  title,
+  description,
+  token,
+  onSave,
+  url,
+  pending,
+  note,
+}: {
+  title: string
+  description: React.ReactNode
+  token: string | null
+  onSave: (value: string) => void
+  url: string
+  pending: boolean
+  note?: React.ReactNode
+}) {
+  const [editing, setEditing] = React.useState(!token)
+  const [value, setValue] = React.useState('')
+  const [copied, setCopied] = React.useState(false)
+
+  React.useEffect(() => {
+    setEditing(!token)
+    setValue('')
+  }, [token])
+
+  const masked = token
+    ? token.slice(0, 4) + '••••••••••••' + token.slice(-4)
+    : null
+
+  function copyUrl() {
+    navigator.clipboard?.writeText(url)
+    setCopied(true)
+    setTimeout(() => setCopied(false), 1500)
+  }
+
+  return (
+    <div>
+      <Label>{title}</Label>
+      <p className="mb-2 text-xs text-muted-foreground">{description}</p>
+
+      {url && (
+        <div className="mb-3 flex flex-wrap items-center gap-2">
+          <span className="text-xs text-muted-foreground">URL:</span>
+          <code className="rounded-md border border-border bg-background/60 px-2 py-1 font-mono text-xs">
+            {url}
+          </code>
+          <Button variant="ghost" size="icon" onClick={copyUrl} title="Copiar URL">
+            {copied ? <Check className="text-success" /> : <Copy />}
+          </Button>
+        </div>
+      )}
+
+      {editing ? (
+        <div className="flex flex-wrap items-center gap-2">
+          <Input
+            value={value}
+            onChange={(e) => setValue(e.target.value)}
+            placeholder="Cole aqui o hottok da Hotmart"
+            className="max-w-sm font-mono text-xs"
+          />
+          <Button onClick={() => onSave(value)} disabled={pending || !value.trim()}>
+            {pending && <LoaderCircle className="animate-spin" />}
+            Salvar
+          </Button>
+          {token && (
+            <Button variant="ghost" size="sm" onClick={() => setEditing(false)}>
+              Cancelar
+            </Button>
+          )}
+        </div>
+      ) : (
+        <div className="flex flex-wrap items-center gap-2">
+          <code className="rounded-md border border-border bg-background/60 px-3 py-2 font-mono text-xs">
+            {masked}
+          </code>
+          <Button variant="outline" size="sm" onClick={() => setEditing(true)}>
+            Alterar
+          </Button>
+        </div>
+      )}
+
+      {note && <div className="mt-2 text-xs text-muted-foreground">{note}</div>}
+    </div>
+  )
+}
+
 export function SettingsSection({
   offerId,
   offerName,
@@ -141,11 +229,11 @@ export function SettingsSection({
     })
   }
 
-  function genHotmart() {
+  function saveHotmart(value: string) {
     if (!offerId) return
     startTransition(async () => {
-      const t = await generateOfferHotmartToken(offerId)
-      setHToken(t)
+      await saveOfferHotmartToken(offerId, value)
+      setHToken(value.trim())
       router.refresh()
     })
   }
@@ -178,17 +266,17 @@ export function SettingsSection({
       />
 
       <div className="border-t border-border pt-5">
-        <TokenRow
+        <PasteTokenRow
           title={`Hotmart — oferta ${offerName}`}
           description={
             <>
               Na Hotmart → <b>Ferramentas → Webhook (Postback) 2.0</b>, cadastre a
-              URL abaixo. A Hotmart envia o token no header{' '}
-              <b>X-HOTMART-HOTTOK</b> — cole este valor lá.
+              URL abaixo. A Hotmart gera um <b>hottok</b> e o envia no header{' '}
+              <b>X-HOTMART-HOTTOK</b> — copie esse valor da Hotmart e cole aqui.
             </>
           }
           token={hToken}
-          onGenerate={genHotmart}
+          onSave={saveHotmart}
           url={origin ? `${origin}/api/webhook/hotmart` : ''}
           pending={pending}
           note={
