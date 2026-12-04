@@ -15,7 +15,11 @@ export function PageHeader({
           <p className="mt-1 text-sm text-muted-foreground">{description}</p>
         )}
       </div>
-      {children && <div className="flex items-center gap-2">{children}</div>}
+      {/* pr no sm+ reserva espaço pro PrizeBadge fixo (canto sup. direito),
+          pra que as ações do cabeçalho nunca fiquem escondidas atrás dele. */}
+      {children && (
+        <div className="flex items-center gap-2 sm:pr-[15.5rem]">{children}</div>
+      )}
     </div>
   )
 }
