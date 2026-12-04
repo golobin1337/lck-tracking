@@ -152,7 +152,7 @@ export async function saveOfferHotmartToken(
 export async function assignIntegrationOffer(
   kind: 'pixel' | 'ga4' | 'ad',
   id: string,
-  offerId: string
+  offerId: string | null
 ): Promise<void> {
   const userId = await requireUserId()
   const admin = createAdminClient()

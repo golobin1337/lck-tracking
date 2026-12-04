@@ -128,8 +128,9 @@ export function IntegrationManager({
     })
   }
 
-  function onAssign(id: string, offerId: string) {
-    if (!offerId) return
+  function onAssign(id: string, value: string) {
+    if (!value) return
+    const offerId = value === '__none__' ? null : value
     startTransition(async () => {
       await assignIntegrationOffer(kind, id, offerId)
       router.refresh()
@@ -184,7 +185,7 @@ export function IntegrationManager({
 
                 {offers.length > 0 && (
                   <select
-                    value={item.offerId ?? ''}
+                    value={item.offerId ?? '__none__'}
                     onChange={(e) => onAssign(item.id, e.target.value)}
                     disabled={pending}
                     title="Oferta desta integração"
@@ -193,6 +194,7 @@ export function IntegrationManager({
                     <option value="" disabled>
                       Oferta…
                     </option>
+                    <option value="__none__">Sem oferta</option>
                     {offers.map((o) => (
                       <option key={o.id} value={o.id}>
                         {o.name}
