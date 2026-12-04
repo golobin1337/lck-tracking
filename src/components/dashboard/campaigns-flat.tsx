@@ -2,9 +2,12 @@
 
 import { useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
-import { Info } from 'lucide-react'
+import { Info, Pencil, Check, X, LoaderCircle } from 'lucide-react'
 import { formatCurrency, formatNumber, cn } from '@/lib/utils'
-import { toggleAdStatus } from '@/app/dashboard/campanhas/actions'
+import {
+  toggleAdStatus,
+  setCampaignBudget,
+} from '@/app/dashboard/campanhas/actions'
 
 export type FlatCampaign = {
   id: string
@@ -71,6 +74,114 @@ function StatusToggle({
           'mt-[2px]'
         )}
       />
+    </button>
+  )
+}
+
+function BudgetCell({
+  campaignId,
+  accountId,
+  budget,
+  budgetType,
+}: {
+  campaignId: string
+  accountId: string
+  budget: number | null
+  budgetType: 'daily' | 'lifetime' | null
+}) {
+  const router = useRouter()
+  const [editing, setEditing] = useState(false)
+  const [value, setValue] = useState('')
+  const [pending, startTransition] = useTransition()
+  const [error, setError] = useState<string | null>(null)
+
+  const editable = !!budget && budget > 0 && !!accountId
+  const type: 'daily' | 'lifetime' = budgetType === 'lifetime' ? 'lifetime' : 'daily'
+
+  if (!editable) {
+    return <span className="text-muted-foreground">—</span>
+  }
+
+  function open() {
+    setValue(String(budget!.toFixed(2)).replace('.', ','))
+    setError(null)
+    setEditing(true)
+  }
+
+  function save() {
+    const reais = parseFloat(value.replace(/\./g, '').replace(',', '.'))
+    if (!Number.isFinite(reais) || reais <= 0) {
+      setError('Valor inválido')
+      return
+    }
+    setError(null)
+    startTransition(async () => {
+      const res = await setCampaignBudget(campaignId, accountId, reais, type)
+      if (!res.ok) {
+        setError(res.error ?? 'Erro ao salvar')
+      } else {
+        setEditing(false)
+        router.refresh()
+      }
+    })
+  }
+
+  if (editing) {
+    return (
+      <div className="flex flex-col items-end gap-1">
+        <div className="flex items-center gap-1">
+          <span className="text-xs text-muted-foreground">R$</span>
+          <input
+            autoFocus
+            value={value}
+            onChange={(e) => setValue(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') save()
+              if (e.key === 'Escape') setEditing(false)
+            }}
+            disabled={pending}
+            inputMode="decimal"
+            className="h-8 w-24 rounded-md border border-input bg-background px-2 text-right text-sm tabular focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          />
+          <button
+            onClick={save}
+            disabled={pending}
+            title="Salvar"
+            className="flex size-7 items-center justify-center rounded-md text-success hover:bg-success/10 disabled:opacity-50"
+          >
+            {pending ? (
+              <LoaderCircle className="size-4 animate-spin" />
+            ) : (
+              <Check className="size-4" />
+            )}
+          </button>
+          <button
+            onClick={() => setEditing(false)}
+            disabled={pending}
+            title="Cancelar"
+            className="flex size-7 items-center justify-center rounded-md text-muted-foreground hover:bg-secondary"
+          >
+            <X className="size-4" />
+          </button>
+        </div>
+        {error && <span className="text-[11px] text-destructive">{error}</span>}
+      </div>
+    )
+  }
+
+  return (
+    <button
+      onClick={open}
+      title="Editar orçamento na Meta"
+      className="group/bdg ml-auto flex flex-col items-end leading-tight"
+    >
+      <span className="flex items-center gap-1 tabular">
+        <Pencil className="size-3 opacity-0 transition-opacity group-hover/bdg:opacity-60" />
+        {formatCurrency(budget!)}
+      </span>
+      <span className="text-[11px] text-muted-foreground">
+        {type === 'lifetime' ? 'Total' : 'Diário'}
+      </span>
     </button>
   )
 }
@@ -223,16 +334,12 @@ export function CampaignsFlat({
                     <Money v={lucro} color />
                   </td>
                   <td className="px-4 py-4 text-right">
-                    {r.budget && r.budget > 0 ? (
-                      <div className="flex flex-col items-end leading-tight">
-                        <Money v={r.budget} />
-                        <span className="text-[11px] text-muted-foreground">
-                          {r.budgetType === 'lifetime' ? 'Total' : 'Diário'}
-                        </span>
-                      </div>
-                    ) : (
-                      <span className="text-muted-foreground">—</span>
-                    )}
+                    <BudgetCell
+                      campaignId={r.id}
+                      accountId={r.accountId}
+                      budget={r.budget}
+                      budgetType={r.budgetType ?? null}
+                    />
                   </td>
                   <td className="px-4 py-4 text-right">
                     <Money v={r.spend} />

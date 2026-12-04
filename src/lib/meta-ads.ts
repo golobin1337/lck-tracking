@@ -476,6 +476,29 @@ export async function toggleEntityStatus(
   }
 }
 
+// Atualiza o orçamento da campanha na Meta (valor em centavos da moeda da conta).
+export async function updateCampaignBudget(
+  campaignId: string,
+  token: string,
+  budgetCents: number,
+  budgetType: 'daily' | 'lifetime'
+): Promise<{ ok: boolean; error?: string }> {
+  const field = budgetType === 'lifetime' ? 'lifetime_budget' : 'daily_budget'
+  const url =
+    `${GRAPH_API_BASE}/${GRAPH_API_VERSION}/${campaignId}` +
+    `?${field}=${budgetCents}&access_token=${encodeURIComponent(token)}`
+  try {
+    const res = await fetch(url, { method: 'POST' })
+    const body = await res.json().catch(() => null)
+    if (!res.ok) {
+      return { ok: false, error: body?.error?.message || `HTTP ${res.status}` }
+    }
+    return { ok: true }
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : String(err) }
+  }
+}
+
 // ---- Agregação em árvore campanha → conjunto → anúncio ----
 export type AdNode = {
   id: string

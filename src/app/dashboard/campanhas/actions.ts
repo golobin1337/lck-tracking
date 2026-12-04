@@ -2,7 +2,11 @@
 
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
-import { toggleEntityStatus, clearCampMetaCache } from '@/lib/meta-ads'
+import {
+  toggleEntityStatus,
+  updateCampaignBudget,
+  clearCampMetaCache,
+} from '@/lib/meta-ads'
 import { revalidatePath } from 'next/cache'
 
 function encKey(): string {
@@ -49,6 +53,51 @@ export async function toggleAdStatus(
   if (!token) return { ok: false, error: 'Token não encontrado' }
 
   const result = await toggleEntityStatus(entityId, token, newStatus)
+
+  if (result.ok) {
+    clearCampMetaCache(accountId)
+    revalidatePath('/dashboard/campanhas')
+  }
+
+  return result
+}
+
+export async function setCampaignBudget(
+  campaignId: string,
+  accountId: string,
+  budgetReais: number,
+  budgetType: 'daily' | 'lifetime'
+): Promise<{ ok: boolean; error?: string }> {
+  const supabase = await createClient()
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
+  if (!user) return { ok: false, error: 'Não autenticado' }
+
+  if (!Number.isFinite(budgetReais) || budgetReais <= 0) {
+    return { ok: false, error: 'Orçamento inválido' }
+  }
+
+  const admin = createAdminClient()
+  const { data: account } = await admin
+    .from('meta_ad_accounts')
+    .select('ads_token_enc')
+    .eq('id', accountId)
+    .eq('user_id', user.id)
+    .single()
+
+  if (!account) return { ok: false, error: 'Conta não encontrada' }
+
+  const token = await decrypt(admin, account.ads_token_enc)
+  if (!token) return { ok: false, error: 'Token não encontrado' }
+
+  const budgetCents = Math.round(budgetReais * 100)
+  const result = await updateCampaignBudget(
+    campaignId,
+    token,
+    budgetCents,
+    budgetType
+  )
 
   if (result.ok) {
     clearCampMetaCache(accountId)
