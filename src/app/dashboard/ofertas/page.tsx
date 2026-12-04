@@ -130,9 +130,11 @@ export default async function OfertasPage(props: {
       <PageHeader
         title="Ofertas"
         description="Visão geral de todas as suas ofertas."
-      >
+      />
+
+      <div className="mb-6">
         <OverviewFilter basePath="/dashboard/ofertas" autoToday preset={preset} />
-      </PageHeader>
+      </div>
 
       {/* ── Resumo geral (todas as ofertas somadas) ── */}
       <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
