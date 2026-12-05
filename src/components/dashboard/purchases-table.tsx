@@ -1,9 +1,11 @@
 'use client'
 
 import * as React from 'react'
-import { Eye } from 'lucide-react'
+import { useRouter } from 'next/navigation'
+import { Eye, CheckCircle2, LoaderCircle } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
+import { reprocessPurchaseAsPaid } from '@/app/dashboard/faturamento/actions'
 import {
   Dialog,
   DialogContent,
@@ -80,10 +82,33 @@ function JsonView({ value }: { value: unknown }) {
 }
 
 export function PurchasesTable({ purchases }: { purchases: PurchaseRow[] }) {
+  const router = useRouter()
   const [selected, setSelected] = React.useState<PurchaseRow | null>(null)
   const [tab, setTab] = React.useState<(typeof TABS)[number]['key']>(
     'webhook_raw'
   )
+  const [reproc, setReproc] = React.useState<'idle' | 'loading'>('idle')
+  const [reprocErr, setReprocErr] = React.useState<string | null>(null)
+
+  function onReprocess(id: string) {
+    if (
+      !confirm(
+        'Marcar como paga e disparar a conversão (Meta/GA4)? Use só quando a venda já estiver paga na plataforma mas a confirmação não chegou.'
+      )
+    )
+      return
+    setReprocErr(null)
+    setReproc('loading')
+    reprocessPurchaseAsPaid(id).then((res) => {
+      setReproc('idle')
+      if (!res.ok) {
+        setReprocErr(res.error ?? 'Erro ao reprocessar')
+      } else {
+        setSelected(null)
+        router.refresh()
+      }
+    })
+  }
 
   if (purchases.length === 0) {
     return (
@@ -170,6 +195,30 @@ export function PurchasesTable({ purchases }: { purchases: PurchaseRow[] }) {
           </div>
 
           {selected && <JsonView value={selected[tab]} />}
+
+          {selected && selected.status !== 'paid' && (
+            <div className="flex flex-col gap-1 border-t border-border pt-3">
+              <Button
+                size="sm"
+                onClick={() => onReprocess(selected.id)}
+                disabled={reproc === 'loading'}
+              >
+                {reproc === 'loading' ? (
+                  <LoaderCircle className="animate-spin" />
+                ) : (
+                  <CheckCircle2 />
+                )}
+                Marcar como paga (reprocessar)
+              </Button>
+              {reprocErr && (
+                <span className="text-xs text-destructive">{reprocErr}</span>
+              )}
+              <span className="text-[11px] text-muted-foreground">
+                Dispara a conversão no Meta/GA4. Use quando a venda já consta
+                paga na plataforma, mas a confirmação não chegou pelo webhook.
+              </span>
+            </div>
+          )}
         </DialogContent>
       </Dialog>
     </>
