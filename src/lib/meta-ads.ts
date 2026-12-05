@@ -159,7 +159,7 @@ export async function fetchAdInsights(
   }
 
   const fields =
-    'campaign_id,campaign_name,adset_id,adset_name,ad_id,ad_name,spend,impressions,clicks,reach,account_currency,video_play_actions,video_thruplay_watched_actions'
+    'campaign_id,campaign_name,adset_id,adset_name,ad_id,ad_name,spend,impressions,inline_link_clicks,reach,account_currency,video_play_actions,video_thruplay_watched_actions'
   const url =
     `${GRAPH_API_BASE}/${GRAPH_API_VERSION}/${normalizeAccountId(
       account.ad_account_id
@@ -196,7 +196,7 @@ export async function fetchAdInsights(
       ad_name: String(r.ad_name ?? '—'),
       spend: Number(r.spend ?? 0) * rate,
       impressions: Number(r.impressions ?? 0),
-      clicks: Number(r.clicks ?? 0),
+      clicks: Number(r.inline_link_clicks ?? 0),
       reach: Number(r.reach ?? 0),
       video_views_3s: extractActionValue(r.video_play_actions),
       thruplay: extractActionValue(r.video_thruplay_watched_actions),
@@ -247,7 +247,7 @@ export async function fetchAdTotals(
     `${GRAPH_API_BASE}/${GRAPH_API_VERSION}/${normalizeAccountId(
       account.ad_account_id
     )}/insights` +
-    `?level=account&fields=clicks,spend,account_currency&time_range=${timeRange}` +
+    `?level=account&fields=inline_link_clicks,spend,account_currency&time_range=${timeRange}` +
     `&access_token=${encodeURIComponent(account.token)}`
 
   try {
@@ -265,7 +265,7 @@ export async function fetchAdTotals(
     markMetaUp()
     const rows: Record<string, unknown>[] = body?.data ?? []
     const rate = await fxToBrl(rows[0]?.account_currency as string)
-    const clicks = rows.reduce((s, r) => s + Number(r.clicks ?? 0), 0)
+    const clicks = rows.reduce((s, r) => s + Number(r.inline_link_clicks ?? 0), 0)
     const spend = rows.reduce((s, r) => s + Number(r.spend ?? 0), 0) * rate
     totalsCache.set(key, { clicks, spend, fetchedAt: now, error: null })
     return { clicks, spend, error: null }
