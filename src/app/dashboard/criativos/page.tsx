@@ -79,6 +79,52 @@ type CreativeData = {
   sales: number
   ic: number
   clicks: number
+  // Retenção de vídeo
+  impressions: number
+  views3s: number
+  thruplay: number
+  plays: number
+  p25: number
+  p50: number
+  p75: number
+  p95: number
+  p100: number
+  avgTime: number
+}
+
+// Pontos da curva de retenção (% relativo aos plays), do início ao fim.
+function retentionPoints(c: CreativeData) {
+  const base = c.plays || 0
+  const pct = (n: number) => (base > 0 ? Math.min(100, (n / base) * 100) : 0)
+  return [
+    { label: 'Início', at: 0, ret: base > 0 ? 100 : 0 },
+    { label: '25%', at: 25, ret: pct(c.p25) },
+    { label: '50%', at: 50, ret: pct(c.p50) },
+    { label: '75%', at: 75, ret: pct(c.p75) },
+    { label: '95%', at: 95, ret: pct(c.p95) },
+    { label: '100%', at: 100, ret: pct(c.p100) },
+  ]
+}
+
+// Maior queda entre dois pontos consecutivos.
+function biggestDrop(pts: ReturnType<typeof retentionPoints>) {
+  let best = { from: '', to: '', drop: 0 }
+  for (let i = 1; i < pts.length; i++) {
+    const drop = pts[i - 1].ret - pts[i].ret
+    if (drop > best.drop) best = { from: pts[i - 1].label, to: pts[i].label, drop }
+  }
+  return best.drop > 0 ? best : null
+}
+
+// Monta o "path" da curva num box w×h (0..100% retenção no eixo Y).
+function curvePath(pts: ReturnType<typeof retentionPoints>, w: number, h: number) {
+  return pts
+    .map((p, i) => {
+      const x = (i / (pts.length - 1)) * w
+      const y = h - (p.ret / 100) * h
+      return `${i === 0 ? 'M' : 'L'}${x.toFixed(1)},${y.toFixed(1)}`
+    })
+    .join(' ')
 }
 
 function tagFor(c: CreativeData, isTop: boolean) {
@@ -180,17 +226,57 @@ export default async function CriativosPage(props: {
 
   // Agrega por anúncio (ad_id).
   const allRows: AdInsightRow[] = results.flatMap((r) => r.rows)
-  const groups = new Map<
-    string,
-    { id: string; name: string; campaign: string; spend: number; clicks: number }
-  >()
+  type G = {
+    id: string
+    name: string
+    campaign: string
+    spend: number
+    clicks: number
+    impressions: number
+    views3s: number
+    thruplay: number
+    plays: number
+    p25: number
+    p50: number
+    p75: number
+    p95: number
+    p100: number
+    avgTimeXplays: number
+  }
+  const groups = new Map<string, G>()
   for (const r of allRows) {
     if (!r.ad_id) continue
-    const e =
+    const e: G =
       groups.get(r.ad_id) ??
-      { id: r.ad_id, name: r.ad_name, campaign: r.campaign_name, spend: 0, clicks: 0 }
+      {
+        id: r.ad_id,
+        name: r.ad_name,
+        campaign: r.campaign_name,
+        spend: 0,
+        clicks: 0,
+        impressions: 0,
+        views3s: 0,
+        thruplay: 0,
+        plays: 0,
+        p25: 0,
+        p50: 0,
+        p75: 0,
+        p95: 0,
+        p100: 0,
+        avgTimeXplays: 0,
+      }
     e.spend += r.spend
     e.clicks += r.clicks
+    e.impressions += r.impressions
+    e.views3s += r.video_views_3s
+    e.thruplay += r.thruplay
+    e.plays += r.video_plays
+    e.p25 += r.video_p25
+    e.p50 += r.video_p50
+    e.p75 += r.video_p75
+    e.p95 += r.video_p95
+    e.p100 += r.video_p100
+    e.avgTimeXplays += r.video_avg_time * r.video_plays
     groups.set(r.ad_id, e)
   }
 
@@ -207,6 +293,16 @@ export default async function CriativosPage(props: {
       sales: rev?.count ?? 0,
       ic: icById.get(g.id) ?? 0,
       clicks: g.clicks,
+      impressions: g.impressions,
+      views3s: g.views3s,
+      thruplay: g.thruplay,
+      plays: g.plays,
+      p25: g.p25,
+      p50: g.p50,
+      p75: g.p75,
+      p95: g.p95,
+      p100: g.p100,
+      avgTime: g.plays > 0 ? g.avgTimeXplays / g.plays : 0,
     }
   })
 
@@ -271,6 +367,17 @@ export default async function CriativosPage(props: {
             const cpa = c.sales > 0 ? c.spend / c.sales : null
             const tag = tagFor(c, i === 0)
             const active = c.status === 'ACTIVE'
+            const isVideo = c.plays > 0
+            const pts = retentionPoints(c)
+            const drop = isVideo ? biggestDrop(pts) : null
+            const hook =
+              c.impressions > 0 && c.views3s > 0
+                ? (c.views3s / c.impressions) * 100
+                : null
+            const hold =
+              c.views3s > 0 && c.thruplay > 0
+                ? (c.thruplay / c.views3s) * 100
+                : null
             return (
               <div
                 key={c.id}
@@ -376,6 +483,65 @@ export default async function CriativosPage(props: {
                       </p>
                     </div>
                   </div>
+
+                  {isVideo && (
+                    <div className="mt-3 border-t border-border/60 pt-2">
+                      <div className="mb-1 flex items-center justify-between text-[10px] text-muted-foreground">
+                        <span>Retenção de vídeo</span>
+                        {c.avgTime > 0 && (
+                          <span className="tabular">
+                            média {c.avgTime.toFixed(1)}s
+                          </span>
+                        )}
+                      </div>
+                      <svg
+                        viewBox="0 0 100 40"
+                        preserveAspectRatio="none"
+                        className="h-12 w-full"
+                      >
+                        {/* linhas de referência 50% e 100% */}
+                        <line x1="0" y1="0.5" x2="100" y2="0.5" stroke="currentColor" className="text-border" strokeWidth="0.5" />
+                        <line x1="0" y1="20" x2="100" y2="20" stroke="currentColor" className="text-border/50" strokeWidth="0.3" strokeDasharray="2 2" />
+                        <path
+                          d={`${curvePath(pts, 100, 40)} L100,40 L0,40 Z`}
+                          className="fill-primary/15"
+                        />
+                        <path
+                          d={curvePath(pts, 100, 40)}
+                          fill="none"
+                          stroke="currentColor"
+                          className="text-primary"
+                          strokeWidth="1.2"
+                          strokeLinejoin="round"
+                        />
+                      </svg>
+                      <div className="flex justify-between text-[9px] text-muted-foreground">
+                        {pts.map((p) => (
+                          <span key={p.label}>{Math.round(p.ret)}%</span>
+                        ))}
+                      </div>
+                      <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[10px]">
+                        {hook !== null && (
+                          <span className="text-muted-foreground">
+                            Hook{' '}
+                            <b className="text-foreground">{hook.toFixed(1)}%</b>
+                          </span>
+                        )}
+                        {hold !== null && (
+                          <span className="text-muted-foreground">
+                            Hold{' '}
+                            <b className="text-foreground">{hold.toFixed(1)}%</b>
+                          </span>
+                        )}
+                        {drop && (
+                          <span className="text-destructive">
+                            maior queda {drop.from}→{drop.to} (−
+                            {Math.round(drop.drop)}%)
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  )}
 
                   <p className="mt-2 text-[10px] text-muted-foreground">
                     {formatNumber(c.clicks)} cliques · {c.ic} IC

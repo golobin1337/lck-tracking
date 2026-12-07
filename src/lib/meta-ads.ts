@@ -80,12 +80,29 @@ export type AdInsightRow = {
   reach: number
   video_views_3s: number
   thruplay: number
+  // Retenção de vídeo (contagens absolutas) + tempo médio (segundos).
+  video_plays: number
+  video_p25: number
+  video_p50: number
+  video_p75: number
+  video_p95: number
+  video_p100: number
+  video_avg_time: number
 }
 
 function extractActionValue(actions: unknown): number {
   if (!Array.isArray(actions)) return 0
   const item = actions.find((a: Record<string, unknown>) => a.action_type === 'video_view')
   return Number(item?.value ?? 0)
+}
+
+// Alguns campos de vídeo vêm como [{ value }] sem action_type útil → soma tudo.
+function extractValueSum(actions: unknown): number {
+  if (!Array.isArray(actions)) return 0
+  return actions.reduce(
+    (s: number, a: Record<string, unknown>) => s + Number(a?.value ?? 0),
+    0
+  )
 }
 
 type CacheEntry = {
@@ -159,7 +176,7 @@ export async function fetchAdInsights(
   }
 
   const fields =
-    'campaign_id,campaign_name,adset_id,adset_name,ad_id,ad_name,spend,impressions,inline_link_clicks,reach,account_currency,video_play_actions,video_thruplay_watched_actions'
+    'campaign_id,campaign_name,adset_id,adset_name,ad_id,ad_name,spend,impressions,inline_link_clicks,reach,account_currency,video_play_actions,video_thruplay_watched_actions,video_p25_watched_actions,video_p50_watched_actions,video_p75_watched_actions,video_p95_watched_actions,video_p100_watched_actions,video_avg_time_watched_actions'
   const url =
     `${GRAPH_API_BASE}/${GRAPH_API_VERSION}/${normalizeAccountId(
       account.ad_account_id
@@ -200,6 +217,13 @@ export async function fetchAdInsights(
       reach: Number(r.reach ?? 0),
       video_views_3s: extractActionValue(r.video_play_actions),
       thruplay: extractActionValue(r.video_thruplay_watched_actions),
+      video_plays: extractValueSum(r.video_play_actions),
+      video_p25: extractValueSum(r.video_p25_watched_actions),
+      video_p50: extractValueSum(r.video_p50_watched_actions),
+      video_p75: extractValueSum(r.video_p75_watched_actions),
+      video_p95: extractValueSum(r.video_p95_watched_actions),
+      video_p100: extractValueSum(r.video_p100_watched_actions),
+      video_avg_time: extractValueSum(r.video_avg_time_watched_actions),
     }))
     const result: CacheEntry = { rows, fetchedAt: now, error: null }
     cache.set(key, result)
