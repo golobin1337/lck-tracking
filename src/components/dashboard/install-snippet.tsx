@@ -44,10 +44,25 @@ export function InstallSnippet({
 
   const scriptTag = `<script defer src="${origin}/t.js" data-base="${origin}" data-offer="${offerSlug}"></script>`
 
-  const checkoutHint = `<a href="https://checkout.wiapy.com/SEU-PRODUTO?utm_content=' + window.lck.id + '">Comprar</a>
-
-// ou, em JS, ao montar o link do checkout:
-const url = 'https://checkout.wiapy.com/SEU-PRODUTO?utm_content=' + window.lck.id`
+  const checkoutHint = `<script>
+(function () {
+  function withLck(cb){var n=0,t=setInterval(function(){if(window.lck&&window.lck.id){clearInterval(t);cb();}else if(++n>60)clearInterval(t);},150);}
+  function isCheckout(a){return a&&a.href&&(a.href.indexOf('pay.wiapy.com')>-1||a.href.indexOf('checkout.wiapy.com')>-1);}
+  function inject(a){try{var u=new URL(a.href);u.searchParams.set('utm_content',window.lck.id);a.href=u.toString();}catch(e){}}
+  // passada inicial: deixa os hrefs ja corretos (hover / abrir em nova aba)
+  withLck(function(){document.querySelectorAll('a[href*="wiapy.com"]').forEach(function(a){if(isCheckout(a))inject(a);});});
+  // delegacao: pega links criados depois e garante o id no clique
+  document.addEventListener('click', function(e){
+    var a = e.target && e.target.closest ? e.target.closest('a') : null;
+    if(!isCheckout(a) || !window.lck || !window.lck.id) return;
+    inject(a);
+    var v = parseFloat(a.getAttribute('data-value'));
+    var params = { currency: 'BRL' };
+    if(!isNaN(v)) params.value = v;
+    try{ window.lck.track('InitiateCheckout', params); }catch(e){}
+  }, true);
+})();
+</script>`
 
   const eventsHint = `// Dispare eventos do funil (Pixel + GA4 + CAPI, com dedup):
 lck.track('ViewContent',       { content_name: 'Página de vendas' })
@@ -72,11 +87,18 @@ lck.identify({ email: 'cliente@email.com', phone: '11988887777' })`
       </div>
 
       <div>
-        <h3 className="font-semibold">2. Passe o ID para o checkout da Wiapy</h3>
+        <h3 className="font-semibold">2. Checkout da Wiapy (automático)</h3>
         <p className="mb-2 text-xs text-muted-foreground">
-          Adicione <code className="font-mono">?utm_content=&lt;id&gt;</code> na
-          URL do checkout. A Wiapy devolve isso no webhook e o sistema casa a
-          compra com o visitante.
+          Cole este bloco <b>junto do script acima</b> (serve igual em toda
+          página com checkout Wiapy). Ele injeta sozinho o{' '}
+          <code className="font-mono">utm_content=&lt;id&gt;</code> em todo link
+          de checkout (<code className="font-mono">pay.wiapy.com</code> /{' '}
+          <code className="font-mono">checkout.wiapy.com</code>) e dispara{' '}
+          <code className="font-mono">InitiateCheckout</code> no clique. A Wiapy
+          devolve o <code className="font-mono">utm_content</code> no webhook e o
+          sistema casa a compra com o visitante. Opcional:{' '}
+          <code className="font-mono">data-value</code> no link para enviar o
+          valor.
         </p>
         <CodeBlock code={checkoutHint} />
       </div>
