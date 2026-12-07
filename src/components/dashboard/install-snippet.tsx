@@ -64,6 +64,23 @@ export function InstallSnippet({
 })();
 </script>`
 
+  const hotmartHint = `<script>
+(function () {
+  function withLck(cb){var n=0,t=setInterval(function(){if(window.lck&&window.lck.id){clearInterval(t);cb();}else if(++n>60)clearInterval(t);},150);}
+  function isCheckout(a){return a&&a.href&&a.href.indexOf('hotmart.com')>-1;}
+  function inject(a){try{var u=new URL(a.href);u.searchParams.set('sck',window.lck.id);a.href=u.toString();}catch(e){}}
+  // passada inicial
+  withLck(function(){document.querySelectorAll('a[href*="hotmart.com"]').forEach(function(a){if(isCheckout(a))inject(a);});});
+  // delegacao: pega links criados depois e garante o id no clique
+  document.addEventListener('click', function(e){
+    var a = e.target && e.target.closest ? e.target.closest('a') : null;
+    if(!isCheckout(a) || !window.lck || !window.lck.id) return;
+    inject(a);
+    try{ window.lck.track('InitiateCheckout', { currency: 'BRL' }); }catch(e){}
+  }, true);
+})();
+</script>`
+
   const eventsHint = `// Dispare eventos do funil (Pixel + GA4 + CAPI, com dedup):
 lck.track('ViewContent',       { content_name: 'Página de vendas' })
 lck.track('InitiateCheckout',  { value: 197, currency: 'BRL' })
@@ -104,7 +121,20 @@ lck.identify({ email: 'cliente@email.com', phone: '11988887777' })`
       </div>
 
       <div>
-        <h3 className="font-semibold">3. Eventos do funil (opcional)</h3>
+        <h3 className="font-semibold">3. Checkout da Hotmart (automático)</h3>
+        <p className="mb-2 text-xs text-muted-foreground">
+          Só se a oferta <b>também</b> vende na Hotmart. Cole este bloco{' '}
+          <b>junto do script do passo 1</b>. Ele injeta o{' '}
+          <code className="font-mono">sck=&lt;id&gt;</code> em todo link de
+          checkout da Hotmart (<code className="font-mono">hotmart.com</code>) —
+          a Hotmart devolve o <code className="font-mono">sck</code> no webhook e
+          o sistema casa a compra com o visitante.
+        </p>
+        <CodeBlock code={hotmartHint} />
+      </div>
+
+      <div>
+        <h3 className="font-semibold">4. Eventos do funil (opcional)</h3>
         <p className="mb-2 text-xs text-muted-foreground">
           O <code className="font-mono">PageView</code> é disparado
           automaticamente. Para os demais, chame{' '}
