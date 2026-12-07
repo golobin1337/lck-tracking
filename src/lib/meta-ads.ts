@@ -499,6 +499,48 @@ export async function updateCampaignBudget(
   }
 }
 
+// ---- Thumbnails dos criativos (aba Criativos) ----
+// Mapa ad_id → URL da miniatura. Cache de 1h. Falha é silenciosa (sem thumb).
+type CreativeEntry = { thumbs: Record<string, string>; fetchedAt: number }
+const creativeCache = new Map<string, CreativeEntry>()
+const CREATIVE_TTL_MS = 60 * 60_000
+
+export async function fetchAdCreatives(account: {
+  id: string
+  ad_account_id: string
+  token: string
+}): Promise<Record<string, string>> {
+  const key = account.id
+  const now = Date.now()
+  const cached = creativeCache.get(key)
+  if (cached && now - cached.fetchedAt < CREATIVE_TTL_MS) return cached.thumbs
+  if (metaIsDown()) return cached?.thumbs ?? {}
+
+  const url =
+    `${GRAPH_API_BASE}/${GRAPH_API_VERSION}/${normalizeAccountId(
+      account.ad_account_id
+    )}/ads` +
+    `?fields=id,creative{thumbnail_url,image_url}&limit=500` +
+    `&access_token=${encodeURIComponent(account.token)}`
+  try {
+    const res = await metaFetch(url)
+    const body = await res.json().catch(() => null)
+    if (!res.ok) return cached?.thumbs ?? {}
+    const thumbs: Record<string, string> = {}
+    for (const ad of (body?.data ?? []) as Record<string, unknown>[]) {
+      const id = String(ad.id ?? '')
+      const cr = ad.creative as Record<string, unknown> | undefined
+      const t =
+        (cr?.thumbnail_url as string) || (cr?.image_url as string) || ''
+      if (id && t) thumbs[id] = t
+    }
+    creativeCache.set(key, { thumbs, fetchedAt: now })
+    return thumbs
+  } catch {
+    return cached?.thumbs ?? {}
+  }
+}
+
 // ---- Agregação em árvore campanha → conjunto → anúncio ----
 export type AdNode = {
   id: string
