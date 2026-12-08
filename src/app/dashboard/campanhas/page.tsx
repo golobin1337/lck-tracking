@@ -329,6 +329,7 @@ export default async function CampanhasPage(props: {
     ? new Date(fetchedAt).toLocaleTimeString('pt-BR', {
         hour: '2-digit',
         minute: '2-digit',
+        timeZone: 'America/Sao_Paulo',
       })
     : '—'
 
