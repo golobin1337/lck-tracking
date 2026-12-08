@@ -325,7 +325,7 @@ export function CampaignsFlat({
   return (
     <div className="overflow-hidden rounded-xl border border-border">
       <div className="overflow-x-auto">
-        <table className="w-full text-sm [&_td:not(:first-child)]:border-l [&_td:not(:first-child)]:border-border/20 [&_th:not(:first-child)]:border-l [&_th:not(:first-child)]:border-border/20">
+        <table className="w-full min-w-[1200px] text-sm [&_td:not(:first-child)]:border-l [&_td:not(:first-child)]:border-border/20 [&_th:not(:first-child)]:border-l [&_th:not(:first-child)]:border-border/20">
           <thead>
             <tr className="border-b border-border bg-secondary/40">
               {selectable && <th className="w-10 px-3 py-3" />}
