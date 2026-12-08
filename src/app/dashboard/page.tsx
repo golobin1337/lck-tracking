@@ -190,19 +190,27 @@ export default async function DashboardPage(props: {
         </Card>
 
         <Card className={cn(
-          lucro > 0 && 'border-success/40',
-          lucro < 0 && 'border-destructive/40'
+          'relative overflow-hidden',
+          lucro >= 0 && 'border-success/40 bg-success/5',
+          lucro < 0 && 'border-destructive/40 bg-destructive/5'
         )}>
+          {/* Linha de destaque no topo */}
+          <div className={cn(
+            'absolute inset-x-0 top-0 h-0.5',
+            lucro >= 0
+              ? 'bg-gradient-to-r from-success/30 via-success to-success/30'
+              : 'bg-gradient-to-r from-destructive/30 via-destructive to-destructive/30'
+          )} />
           <CardContent className="py-4 px-5">
             <p className={cn(
               'text-xs font-medium',
-              lucro > 0 ? 'text-success' : lucro < 0 ? 'text-destructive' : 'text-muted-foreground'
+              lucro >= 0 ? 'text-success' : 'text-destructive'
             )}>
               Lucro
             </p>
             <p className={cn(
               'mt-1 text-2xl font-semibold tabular',
-              lucro > 0 ? 'text-success' : lucro < 0 ? 'text-destructive' : ''
+              lucro >= 0 ? 'text-success' : 'text-destructive'
             )}>
               {formatCurrency(lucro)}
             </p>
