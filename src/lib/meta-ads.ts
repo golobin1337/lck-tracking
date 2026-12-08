@@ -176,7 +176,7 @@ export async function fetchAdInsights(
   }
 
   const fields =
-    'campaign_id,campaign_name,adset_id,adset_name,ad_id,ad_name,spend,impressions,inline_link_clicks,reach,account_currency,video_play_actions,video_thruplay_watched_actions,video_p25_watched_actions,video_p50_watched_actions,video_p75_watched_actions,video_p95_watched_actions,video_p100_watched_actions,video_avg_time_watched_actions'
+    'campaign_id,campaign_name,adset_id,adset_name,ad_id,ad_name,spend,impressions,inline_link_clicks,reach,account_currency,actions,video_play_actions,video_thruplay_watched_actions,video_p25_watched_actions,video_p50_watched_actions,video_p75_watched_actions,video_p95_watched_actions,video_p100_watched_actions,video_avg_time_watched_actions'
   const url =
     `${GRAPH_API_BASE}/${GRAPH_API_VERSION}/${normalizeAccountId(
       account.ad_account_id
@@ -215,7 +215,10 @@ export async function fetchAdInsights(
       impressions: Number(r.impressions ?? 0),
       clicks: Number(r.inline_link_clicks ?? 0),
       reach: Number(r.reach ?? 0),
-      video_views_3s: extractActionValue(r.video_play_actions),
+      // Hook = views de 3s ÷ impressões. Os views de 3s vêm do array `actions`
+      // (action_type 'video_view'), NÃO de video_play_actions (que são
+      // reproduções ≈ impressões e davam hook ~94%).
+      video_views_3s: extractActionValue(r.actions),
       thruplay: extractActionValue(r.video_thruplay_watched_actions),
       video_plays: extractValueSum(r.video_play_actions),
       video_p25: extractValueSum(r.video_p25_watched_actions),

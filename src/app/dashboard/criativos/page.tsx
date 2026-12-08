@@ -375,8 +375,8 @@ export default async function CriativosPage(props: {
                 ? (c.views3s / c.impressions) * 100
                 : null
             const hold =
-              c.views3s > 0 && c.thruplay > 0
-                ? (c.thruplay / c.views3s) * 100
+              c.impressions > 0 && c.p100 > 0
+                ? (c.p100 / c.impressions) * 100
                 : null
             return (
               <div

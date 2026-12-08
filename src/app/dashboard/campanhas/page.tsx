@@ -210,6 +210,7 @@ export default async function CampanhasPage(props: {
       const reach = accRows.reduce((s, r) => s + r.reach, 0)
       const video_views_3s = accRows.reduce((s, r) => s + r.video_views_3s, 0)
       const thruplay = accRows.reduce((s, r) => s + r.thruplay, 0)
+      const video_p100 = accRows.reduce((s, r) => s + r.video_p100, 0)
       const campIds = new Set(accRows.map((r) => r.campaign_id))
       let revenue = 0
       let sales = 0
@@ -224,7 +225,7 @@ export default async function CampanhasPage(props: {
         name: acc.label,
         status: '',
         budget: null,
-        spend, clicks, impressions, reach, video_views_3s, thruplay,
+        spend, clicks, impressions, reach, video_views_3s, thruplay, video_p100,
         revenue, sales, ic,
         accountId: acc.id,
       }
@@ -233,7 +234,7 @@ export default async function CampanhasPage(props: {
     const allRows: AdInsightRow[] = results.flatMap((r) => r.rows)
     const groups = new Map<
       string,
-      { id: string; name: string; spend: number; clicks: number; impressions: number; reach: number; video_views_3s: number; thruplay: number }
+      { id: string; name: string; spend: number; clicks: number; impressions: number; reach: number; video_views_3s: number; thruplay: number; video_p100: number }
     >()
     for (const r of allRows) {
       const id =
@@ -249,13 +250,14 @@ export default async function CampanhasPage(props: {
             ? r.adset_name
             : r.ad_name
       if (!id) continue
-      const e = groups.get(id) ?? { id, name, spend: 0, clicks: 0, impressions: 0, reach: 0, video_views_3s: 0, thruplay: 0 }
+      const e = groups.get(id) ?? { id, name, spend: 0, clicks: 0, impressions: 0, reach: 0, video_views_3s: 0, thruplay: 0, video_p100: 0 }
       e.spend += r.spend
       e.clicks += r.clicks
       e.impressions += r.impressions
       e.reach += r.reach
       e.video_views_3s += r.video_views_3s
       e.thruplay += r.thruplay
+      e.video_p100 += r.video_p100
       groups.set(id, e)
     }
 
@@ -274,6 +276,7 @@ export default async function CampanhasPage(props: {
         reach: g.reach,
         video_views_3s: g.video_views_3s,
         thruplay: g.thruplay,
+        video_p100: g.video_p100,
         revenue: rev?.revenue ?? 0,
         sales: rev?.count ?? 0,
         ic: icById.get(g.id) ?? 0,

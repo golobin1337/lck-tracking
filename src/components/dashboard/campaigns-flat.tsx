@@ -23,6 +23,7 @@ export type FlatCampaign = {
   reach: number
   video_views_3s: number
   thruplay: number
+  video_p100: number
   ic: number
   accountId: string
 }
@@ -226,11 +227,12 @@ export function CampaignsFlat({
       acc.reach += r.reach
       acc.video_views_3s += r.video_views_3s
       acc.thruplay += r.thruplay
+      acc.video_p100 += r.video_p100
       acc.ic += r.ic
       acc.budget += r.budget ?? 0
       return acc
     },
-    { spend: 0, revenue: 0, sales: 0, clicks: 0, impressions: 0, reach: 0, video_views_3s: 0, thruplay: 0, ic: 0, budget: 0 }
+    { spend: 0, revenue: 0, sales: 0, clicks: 0, impressions: 0, reach: 0, video_views_3s: 0, thruplay: 0, video_p100: 0, ic: 0, budget: 0 }
   )
 
   const roas = (rev: number, sp: number) => (sp > 0 ? rev / sp : null)
@@ -239,7 +241,8 @@ export function CampaignsFlat({
   const ctr = (c: number, imp: number) => (imp > 0 ? (c / imp) * 100 : null)
   const cpm = (sp: number, imp: number) => (imp > 0 ? (sp / imp) * 1000 : null)
   const hook = (v3s: number, imp: number) => (imp > 0 && v3s > 0 ? (v3s / imp) * 100 : null)
-  const holdRate = (tp: number, v3s: number) => (v3s > 0 && tp > 0 ? (tp / v3s) * 100 : null)
+  // Hold rate = vídeo assistido até 100% ÷ impressões (igual à UTMify).
+  const holdRate = (p100: number, imp: number) => (imp > 0 && p100 > 0 ? (p100 / imp) * 100 : null)
   const freq = (imp: number, reach: number) => (reach > 0 ? imp / reach : null)
   const arpu = (rev: number, s: number) => (s > 0 ? rev / s : null)
 
@@ -295,8 +298,8 @@ export function CampaignsFlat({
               <Head right hint="Custo por clique">CPC</Head>
               <Head right hint="Taxa de cliques (cliques ÷ impressões)">CTR</Head>
               <Head right hint="Custo por mil impressões">CPM</Head>
-              <Head right hint="Retenção nos 3 primeiros segundos do vídeo">Hook</Head>
-              <Head right hint="Taxa de ThruPlay sobre views de 3s">Hold Rate</Head>
+              <Head right hint="Views de 3s ÷ impressões (retenção inicial)">Hook</Head>
+              <Head right hint="Vídeo assistido até 100% ÷ impressões">Hold Rate</Head>
               <Head right hint="Impressões ÷ alcance">Frequência</Head>
             </tr>
           </thead>
@@ -309,7 +312,7 @@ export function CampaignsFlat({
               const ct = ctr(r.clicks, r.impressions)
               const cm = cpm(r.spend, r.impressions)
               const hk = hook(r.video_views_3s, r.impressions)
-              const hr = holdRate(r.thruplay, r.video_views_3s)
+              const hr = holdRate(r.video_p100, r.impressions)
               const fr = freq(r.impressions, r.reach)
               const ar = arpu(r.revenue, r.sales)
               return (
@@ -474,8 +477,8 @@ export function CampaignsFlat({
                   : 'N/A'}
               </td>
               <td className="tabular px-4 py-4 text-right">
-                {holdRate(t.thruplay, t.video_views_3s) !== null
-                  ? `${holdRate(t.thruplay, t.video_views_3s)!.toFixed(2)}%`
+                {holdRate(t.video_p100, t.impressions) !== null
+                  ? `${holdRate(t.video_p100, t.impressions)!.toFixed(2)}%`
                   : 'N/A'}
               </td>
               <td className="tabular px-4 py-4 text-right">
