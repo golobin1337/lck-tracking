@@ -6,7 +6,7 @@ import { usePathname } from 'next/navigation'
 import { Activity, Menu, X, LogOut } from 'lucide-react'
 import { navItems } from './nav'
 import { ThemeToggle } from '@/components/theme-toggle'
-import { PrizeBadge } from '@/components/dashboard/prize-badge'
+import { PrizeBadge, PrizeTrophyMobile } from '@/components/dashboard/prize-badge'
 import {
   OfferSelector,
   type OfferOption,
@@ -171,6 +171,7 @@ export function DashboardShell({
             <Menu />
           </Button>
           <Brand />
+          <PrizeTrophyMobile />
         </header>
 
         <main className="min-w-0 flex-1 p-4 md:p-6">{children}</main>
