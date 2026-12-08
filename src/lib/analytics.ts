@@ -51,6 +51,32 @@ async function distinctTrckWithEvent(
   ).size
 }
 
+// Visitantes distintos com um evento cujo utm_content carrega um id de anúncio
+// da Meta — ou seja, que vieram de um clique em anúncio (não orgânico/direto).
+async function distinctTrckWithEventFromAd(
+  supabase: SupabaseClient,
+  eventName: string,
+  range?: DateRange,
+  offerId?: string | null
+): Promise<number> {
+  const { data } = await inRange(
+    supabase
+      .from('events_log')
+      .select('trck_user_id, utm_content')
+      .eq('event_name', eventName),
+    range,
+    offerId
+  )
+  const set = new Set<string>()
+  for (const e of (data ?? []) as Record<string, unknown>[]) {
+    const trck = e.trck_user_id as string | null
+    if (!trck) continue
+    if (!extractMetaId(e.utm_content as string)) continue
+    set.add(trck)
+  }
+  return set.size
+}
+
 export async function getOverviewStats(
   supabase: SupabaseClient,
   range?: DateRange,
@@ -94,7 +120,7 @@ export async function getOverviewStats(
 
   // Funil de 5 etapas.
   const [pageViews, checkout, totalPurchasesRes] = await Promise.all([
-    distinctTrckWithEvent(supabase, 'PageView', range, offerId),
+    distinctTrckWithEventFromAd(supabase, 'PageView', range, offerId),
     distinctTrckWithEvent(supabase, 'InitiateCheckout', range, offerId),
     inRange(
       supabase.from('purchases').select('*', { count: 'exact', head: true }),
