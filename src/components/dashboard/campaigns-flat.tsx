@@ -425,19 +425,17 @@ export function CampaignsFlat({
                     <Money v={r.revenue} />
                   </td>
                   <td className="tabular px-4 py-4 text-right">{r.sales}</td>
-                  <td className="px-4 py-4 text-right">
-                    {ro !== null ? (
-                      <span
-                        className={cn(
-                          'tabular font-semibold',
-                          ro >= 1 ? 'text-success' : 'text-destructive'
-                        )}
-                      >
-                        {ro.toFixed(2)}
-                      </span>
-                    ) : (
-                      '—'
+                  <td
+                    className={cn(
+                      'px-4 py-4 text-right tabular font-semibold',
+                      ro === null
+                        ? 'text-muted-foreground'
+                        : ro >= 1
+                          ? 'bg-success/20 text-success'
+                          : 'bg-destructive/20 text-destructive'
                     )}
+                  >
+                    {ro !== null ? ro.toFixed(2) : '—'}
                   </td>
                   <td className="px-4 py-4 text-right">
                     {ca !== null ? <Money v={ca} /> : '—'}
