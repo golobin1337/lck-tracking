@@ -356,6 +356,9 @@ export default async function CampanhasPage(props: {
           const Icon = l.icon
           const active = level === l.value
           const isDrill = l.value === 'adset' || l.value === 'ad'
+          // Abas de drill mostram "Conjuntos"/"Anúncios" até selecionar uma
+          // campanha; aí viram "CJs/ADs de 1 campanha" (igual UTMify).
+          const shownLabel = isDrill && camp ? l.tabLabel : l.label
           return (
             <Link
               key={l.value}
@@ -367,15 +370,10 @@ export default async function CampanhasPage(props: {
               }`}
             >
               <Icon className="size-4" />
-              {l.label === 'Campanhas' ? 'Campanhas' : l.tabLabel}
+              {shownLabel}
               {l.value === 'campaign' && camp && (
                 <span className="ml-1 inline-flex items-center gap-1 rounded-md bg-primary/20 px-1.5 py-0.5 text-[11px] text-primary">
                   1 item
-                </span>
-              )}
-              {isDrill && !camp && (
-                <span className="ml-1 text-[11px] text-muted-foreground/70">
-                  (selecione)
                 </span>
               )}
             </Link>
