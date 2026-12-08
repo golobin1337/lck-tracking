@@ -1,22 +1,7 @@
 import Link from 'next/link'
-import {
-  DollarSign,
-  Receipt,
-  RotateCcw,
-  ShoppingCart,
-  Megaphone,
-  Banknote,
-  Target,
-} from 'lucide-react'
+import { DollarSign, Receipt, RotateCcw, ShoppingCart } from 'lucide-react'
 import { createClient } from '@/lib/supabase/server'
-import {
-  getRevenueStats,
-  getPaymentBreakdown,
-  getApprovalRates,
-  getProductBreakdown,
-  getSalesByHour,
-  type DateRange,
-} from '@/lib/analytics'
+import { getRevenueStats } from '@/lib/analytics'
 import {
   resolveRange,
   fmtRangeLabel,
@@ -24,56 +9,18 @@ import {
 } from '@/lib/date-range'
 import { PageHeader } from '@/components/dashboard/page-header'
 import { StatCard } from '@/components/dashboard/stat-card'
-import { PaymentDonut } from '@/components/dashboard/payment-donut'
-import { ApprovalRates } from '@/components/dashboard/approval-rates'
-import { ProductSales } from '@/components/dashboard/product-sales'
-import { SalesByHour } from '@/components/dashboard/sales-by-hour'
-import { ProfitByHour } from '@/components/dashboard/profit-by-hour'
 import { OverviewFilter } from '@/components/dashboard/overview-filter'
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-  CardDescription,
-} from '@/components/ui/card'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Label } from '@/components/ui/label'
 import { Button } from '@/components/ui/button'
 import {
   PurchasesTable,
   type PurchaseRow,
 } from '@/components/dashboard/purchases-table'
-import { getOwnerUserId } from '@/lib/owner'
 import { getCurrentOfferId } from '@/lib/offers'
-import { getActiveAdAccounts } from '@/lib/destinations'
-import { getAdSpendTotal, getAdSpendByHour } from '@/lib/meta-ads'
-import { formatCurrency, formatNumber, cn } from '@/lib/utils'
+import { formatCurrency, formatNumber } from '@/lib/utils'
 
 const PAGE_SIZE = 50
-
-// Gasto em anúncios no período (total + por hora). 0/zeros se Meta não conectado.
-async function getAdSpend(
-  range: DateRange,
-  offerId: string | null
-): Promise<{ total: number; byHour: number[] }> {
-  const zeros = { total: 0, byHour: new Array(24).fill(0) }
-  const ownerId = await getOwnerUserId()
-  if (!ownerId) return zeros
-  const accounts = await getActiveAdAccounts(ownerId, offerId)
-  if (!accounts.length) return zeros
-  const tz = range.tz ?? 0
-  const localDate = (iso: string) =>
-    new Date(new Date(iso).getTime() - tz * 60000).toISOString().slice(0, 10)
-  try {
-    const [total, byHour] = await Promise.all([
-      getAdSpendTotal(accounts, localDate(range.from), localDate(range.to)),
-      getAdSpendByHour(accounts, localDate(range.from), localDate(range.to)),
-    ])
-    return { total, byHour }
-  } catch {
-    return zeros
-  }
-}
 
 type SP = RangeSP & {
   status?: string
@@ -98,28 +45,7 @@ export default async function FaturamentoPage(props: {
   const supabase = await createClient()
   const offerId = await getCurrentOfferId()
 
-  const [stats, payments, approval, products, salesByHour, spend] =
-    await Promise.all([
-      getRevenueStats(supabase, range, offerId),
-      getPaymentBreakdown(supabase, range, offerId),
-      getApprovalRates(supabase, range, offerId),
-      getProductBreakdown(supabase, range, offerId),
-      getSalesByHour(supabase, range, offerId),
-      getAdSpend(range, offerId),
-    ])
-
-  const adSpend = spend.total
-  const profit = stats.revenue - adSpend
-  const roiPct = adSpend > 0 ? (profit / adSpend) * 100 : null
-  const roas = adSpend > 0 ? stats.revenue / adSpend : null
-  const cpa =
-    adSpend > 0 && stats.paidCount > 0 ? adSpend / stats.paidCount : null
-
-  // Lucro por hora = receita da hora − gasto da hora.
-  const profitByHour = salesByHour.map((b) => ({
-    label: b.label,
-    profit: b.revenue - (spend.byHour[b.hour] ?? 0),
-  }))
+  const stats = await getRevenueStats(supabase, range, offerId)
 
   let query = supabase
     .from('purchases')
@@ -190,176 +116,33 @@ export default async function FaturamentoPage(props: {
         />
       </div>
 
-      <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <StatCard
-          label="Gastos com anúncios"
-          value={formatCurrency(adSpend)}
-          icon={Megaphone}
-          accent="text-amber"
-          hint={adSpend > 0 ? 'investimento no período' : 'conecte o Meta Ads'}
-        />
-        <StatCard
-          label="Lucro"
-          value={formatCurrency(profit)}
-          icon={Banknote}
-          accent={profit >= 0 ? 'text-success' : 'text-destructive'}
-          hint="receita − gastos com anúncios"
-        />
-        <StatCard
-          label="CPA"
-          value={cpa !== null ? formatCurrency(cpa) : 'N/A'}
-          icon={Target}
-          accent="text-cyan"
-          hint={
-            cpa !== null ? 'custo por venda paga' : 'depende do Meta Ads'
-          }
-        />
-      </div>
-
       <Card className="mt-6">
         <CardHeader>
-          <CardTitle className="text-base">
-            ROI (retorno sobre investimento)
-          </CardTitle>
+          <CardTitle className="text-base">Vendas pendentes</CardTitle>
         </CardHeader>
         <CardContent>
-          {roiPct !== null && roas !== null ? (
-            <div className="flex flex-wrap items-end gap-x-10 gap-y-4">
-              <div>
-                <p className="text-xs text-muted-foreground">ROI</p>
-                <p
-                  className={cn(
-                    'tabular text-4xl font-bold',
-                    roiPct >= 0 ? 'text-success' : 'text-destructive'
-                  )}
-                >
-                  {roiPct >= 0 ? '+' : ''}
-                  {roiPct.toFixed(1)}%
-                </p>
-              </div>
-              <div>
-                <p className="text-xs text-muted-foreground">ROAS</p>
-                <p className="tabular text-2xl font-semibold">
-                  {roas.toFixed(2)}x
-                </p>
-              </div>
-              <div>
-                <p className="text-xs text-muted-foreground">Receita</p>
-                <p className="tabular text-lg font-semibold text-success">
-                  {formatCurrency(stats.revenue)}
-                </p>
-              </div>
-              <div>
-                <p className="text-xs text-muted-foreground">Investido</p>
-                <p className="tabular text-lg font-semibold">
-                  {formatCurrency(adSpend)}
-                </p>
-              </div>
-              <div>
-                <p className="text-xs text-muted-foreground">Lucro</p>
-                <p
-                  className={cn(
-                    'tabular text-lg font-semibold',
-                    profit >= 0 ? 'text-success' : 'text-destructive'
-                  )}
-                >
-                  {formatCurrency(profit)}
-                </p>
-              </div>
-            </div>
-          ) : (
-            <p className="text-sm text-muted-foreground">
-              Conecte sua conta do <b>Meta Ads</b> (Configurações → Login com
-              Facebook) para calcular o ROI. Sem o investimento (gasto em
-              anúncios), não dá pra medir o retorno. Sua receita no período é{' '}
-              <span className="font-medium text-foreground">
-                {formatCurrency(stats.revenue)}
-              </span>
-              .
-            </p>
-          )}
+          <div className="flex items-baseline gap-2">
+            <span className="tabular text-4xl font-bold text-amber">
+              {formatNumber(stats.pendingCount)}
+            </span>
+            <span className="text-sm text-muted-foreground">
+              aguardando pagamento
+            </span>
+          </div>
+          <p className="mt-2 text-sm text-muted-foreground">
+            Valor em aberto:{' '}
+            <span className="font-semibold text-foreground">
+              {formatCurrency(stats.pendingAmount)}
+            </span>
+          </p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            Pix/boleto gerados que ainda não foram pagos.
+          </p>
+          <Button variant="outline" size="sm" asChild className="mt-4">
+            <Link href={pendingHref}>Ver pendentes</Link>
+          </Button>
         </CardContent>
       </Card>
-
-      <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Vendas por pagamento</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <PaymentDonut data={payments} />
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Taxa de aprovação</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <ApprovalRates data={approval} />
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Vendas pendentes</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="flex items-baseline gap-2">
-              <span className="tabular text-4xl font-bold text-amber">
-                {formatNumber(stats.pendingCount)}
-              </span>
-              <span className="text-sm text-muted-foreground">
-                aguardando pagamento
-              </span>
-            </div>
-            <p className="mt-2 text-sm text-muted-foreground">
-              Valor em aberto:{' '}
-              <span className="font-semibold text-foreground">
-                {formatCurrency(stats.pendingAmount)}
-              </span>
-            </p>
-            <p className="mt-1 text-xs text-muted-foreground">
-              Pix/boleto gerados que ainda não foram pagos.
-            </p>
-            <Button variant="outline" size="sm" asChild className="mt-4">
-              <Link href={pendingHref}>Ver pendentes</Link>
-            </Button>
-          </CardContent>
-        </Card>
-
-        <Card className="md:col-span-2 lg:col-span-3">
-          <CardHeader>
-            <CardTitle className="text-base">Vendas por produto</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <ProductSales data={products} />
-          </CardContent>
-        </Card>
-
-        <Card className="md:col-span-2 lg:col-span-3">
-          <CardHeader>
-            <CardTitle className="text-base">Vendas por horário</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <SalesByHour data={salesByHour} />
-          </CardContent>
-        </Card>
-
-        <Card className="md:col-span-2 lg:col-span-3">
-          <CardHeader>
-            <CardTitle className="text-base">Lucro por horário</CardTitle>
-            <CardDescription>
-              {adSpend > 0
-                ? 'Receita da hora menos o gasto em anúncios da hora.'
-                : 'Mostrando a receita por hora. Conecte o Meta Ads para ver o lucro/prejuízo real (com o gasto por hora).'}
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <ProfitByHour data={profitByHour} />
-          </CardContent>
-        </Card>
-      </div>
 
       <Card className="mb-4 mt-4">
         <CardContent className="pt-5">
