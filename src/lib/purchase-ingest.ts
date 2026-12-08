@@ -232,11 +232,15 @@ export async function processPurchase(
     status: p.status,
     payment_method: p.paymentMethod ?? null,
     installments: p.installments ?? null,
-    utm_source: t.utm_source ?? visitor?.utm_source ?? null,
-    utm_medium: t.utm_medium ?? visitor?.utm_medium ?? null,
-    utm_campaign: t.utm_campaign ?? visitor?.utm_campaign ?? null,
-    utm_term: t.utm_term ?? visitor?.utm_term ?? null,
-    utm_content: t.utm_content ?? visitor?.utm_content ?? null,
+    // Atribuição: prioriza o utm_* do VISITANTE (origem real do clique, com o
+    // id do anúncio no formato "nome|<id>"). O utm_content do tracking do
+    // webhook costuma trazer só o trck_user_id (UUID) que injetamos na URL do
+    // checkout, o que apagaria o id do anúncio. Igual ao events_log.
+    utm_source: visitor?.utm_source ?? t.utm_source ?? null,
+    utm_medium: visitor?.utm_medium ?? t.utm_medium ?? null,
+    utm_campaign: visitor?.utm_campaign ?? t.utm_campaign ?? null,
+    utm_term: visitor?.utm_term ?? t.utm_term ?? null,
+    utm_content: visitor?.utm_content ?? t.utm_content ?? null,
     fbp: t.fbp ?? visitor?.fbp ?? null,
     fbc: t.fbc ?? visitor?.fbc ?? null,
     geo,
