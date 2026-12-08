@@ -11,11 +11,11 @@ import { geoCentroid } from 'd3-geo'
 
 type Tip = { x: number; y: number; label: string } | null
 
-// Raio da bolha — pequeno e uniforme (estilo UTMify), leve variação por volume.
+// Raio da bolha — pequeno e uniforme, leve variação por volume.
 function bubbleRadius(count: number, max: number): number {
   if (count <= 0 || max <= 0) return 0
   const t = Math.sqrt(count / max)
-  return 4.5 + 3.5 * t // ~4.5 a 8
+  return 3 + 2.5 * t // ~3 a 5.5
 }
 
 export function WorldMap({
@@ -93,8 +93,8 @@ export function WorldMap({
                     <circle
                       r={r}
                       fill="none"
-                      stroke="hsl(var(--cyan))"
-                      strokeWidth={1.2}
+                      stroke="hsl(var(--primary))"
+                      strokeWidth={1}
                     >
                       <animate
                         attributeName="r"
@@ -110,18 +110,18 @@ export function WorldMap({
                       />
                     </circle>
                     {/* Halo + bolha fixa */}
-                    <circle r={r * 1.4} fill="hsl(var(--cyan) / 0.18)" />
+                    <circle r={r * 1.4} fill="hsl(var(--primary) / 0.18)" />
                     <circle
                       r={r}
-                      fill="hsl(var(--cyan) / 0.9)"
+                      fill="hsl(var(--primary) / 0.95)"
                       stroke="#fff"
-                      strokeWidth={1.2}
+                      strokeWidth={1}
                     />
                     <circle r={r * 0.4} fill="#fff" />
                     <text
-                      y={-r - 6}
+                      y={-r - 5}
                       textAnchor="middle"
-                      fontSize={11}
+                      fontSize={10}
                       fontWeight={700}
                       fill="#fff"
                       stroke="hsl(var(--background))"
