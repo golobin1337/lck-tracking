@@ -39,7 +39,13 @@ function RankList({ items, empty }: { items: GeoBucket[]; empty: string }) {
   )
 }
 
-export function GeoSection({ geo }: { geo: GeoBreakdown }) {
+export function GeoSection({
+  geo,
+  unit = 'visitantes',
+}: {
+  geo: GeoBreakdown
+  unit?: 'visitantes' | 'vendas'
+}) {
   // Contagens para o mapa (ISO numérico → total).
   const counts: Record<string, number> = {}
   let max = 0
@@ -61,7 +67,7 @@ export function GeoSection({ geo }: { geo: GeoBreakdown }) {
         <CardHeader>
           <CardTitle className="text-base">Mapa por país</CardTitle>
           <CardDescription>
-            Intensidade proporcional ao nº de visitantes
+            Intensidade proporcional ao nº de {unit}
           </CardDescription>
         </CardHeader>
         <CardContent>

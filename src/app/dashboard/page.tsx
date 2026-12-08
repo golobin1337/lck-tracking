@@ -3,7 +3,7 @@ import {
   getOverviewStats,
   getRevenueStats,
   getEventsPerDay,
-  getGeoBreakdown,
+  getSalesGeoBreakdown,
   getPaymentBreakdown,
   getApprovalRates,
   getProductBreakdown,
@@ -123,7 +123,7 @@ export default async function DashboardPage(props: {
     getMetaData(range, offerId),
     getRevenueStats(supabase, range, offerId),
     getEventsPerDay(supabase, range, offerId),
-    getGeoBreakdown(supabase, range, offerId),
+    getSalesGeoBreakdown(supabase, range, offerId),
     getPaymentBreakdown(supabase, range, offerId),
     getApprovalRates(supabase, range, offerId),
     getProductBreakdown(supabase, range, offerId),
@@ -386,10 +386,10 @@ export default async function DashboardPage(props: {
       <div className="mt-6">
         <h2 className="mb-1 text-base font-semibold">Vendas por País</h2>
         <p className="mb-4 text-sm text-muted-foreground">
-          {formatNumber(geo.located)} de {formatNumber(geo.total)} visitantes
-          localizados pelo IP.
+          {formatNumber(geo.located)} de {formatNumber(geo.total)} venda(s)
+          localizada(s) pelo IP.
         </p>
-        <GeoSection geo={geo} />
+        <GeoSection geo={geo} unit="vendas" />
       </div>
     </>
   )

@@ -89,13 +89,34 @@ export function WorldMap({
                     coordinates={[lng, lat]}
                     style={{ pointerEvents: 'none' }}
                   >
+                    {/* Anel pulsante (radar) */}
+                    <circle
+                      r={r}
+                      fill="none"
+                      stroke="hsl(var(--primary))"
+                      strokeWidth={1.5}
+                    >
+                      <animate
+                        attributeName="r"
+                        values={`${r};${r * 2.1}`}
+                        dur="1.8s"
+                        repeatCount="indefinite"
+                      />
+                      <animate
+                        attributeName="opacity"
+                        values="0.7;0"
+                        dur="1.8s"
+                        repeatCount="indefinite"
+                      />
+                    </circle>
+                    {/* Bolha fixa */}
                     <circle
                       r={r}
                       fill="hsl(var(--primary) / 0.35)"
                       stroke="hsl(var(--primary))"
                       strokeWidth={1.5}
                     />
-                    <circle r={2.2} fill="hsl(var(--primary))" />
+                    <circle r={Math.max(2.2, r * 0.3)} fill="hsl(var(--primary))" />
                     <text
                       y={-r - 4}
                       textAnchor="middle"

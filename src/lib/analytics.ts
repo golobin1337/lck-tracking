@@ -359,6 +359,61 @@ export async function getGeoBreakdown(
   }
 }
 
+// Igual ao getGeoBreakdown, mas conta COMPRAS PAGAS (geo herdado do visitante).
+export async function getSalesGeoBreakdown(
+  supabase: SupabaseClient,
+  range?: DateRange,
+  offerId?: string | null
+): Promise<GeoBreakdown> {
+  const { data } = await inRange(
+    supabase.from('purchases').select('geo').eq('status', 'paid'),
+    range,
+    offerId
+  )
+  const rows = data ?? []
+
+  const countries = new Map<string, number>()
+  const states = new Map<string, number>()
+  const cities = new Map<string, number>()
+  let located = 0
+
+  for (const r of rows) {
+    const geo = r.geo as {
+      country?: string | null
+      state?: string | null
+      city?: string | null
+    } | null
+    if (!geo) continue
+    let any = false
+    if (geo.country) {
+      countries.set(geo.country, (countries.get(geo.country) ?? 0) + 1)
+      any = true
+    }
+    if (geo.state) {
+      states.set(geo.state, (states.get(geo.state) ?? 0) + 1)
+      any = true
+    }
+    if (geo.city) {
+      cities.set(geo.city, (cities.get(geo.city) ?? 0) + 1)
+      any = true
+    }
+    if (any) located++
+  }
+
+  const toSorted = (m: Map<string, number>) =>
+    Array.from(m, ([key, count]) => ({ key, label: key, count })).sort(
+      (a, b) => b.count - a.count
+    )
+
+  return {
+    countries: toSorted(countries),
+    states: toSorted(states),
+    cities: toSorted(cities),
+    total: rows.length,
+    located,
+  }
+}
+
 export type PaymentSlice = {
   key: string
   label: string
