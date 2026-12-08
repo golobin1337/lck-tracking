@@ -143,64 +143,6 @@ export default async function OfertasPage(props: {
         <OverviewFilter basePath="/dashboard/ofertas" autoToday preset={preset} />
       </div>
 
-      {/* ── Top 3 ofertas em destaque (por lucro) ── */}
-      <TopOffers cards={cards} />
-
-      {/* ── Ofertas positivas x negativas ── */}
-      <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <Card>
-          <CardContent className="py-4 px-5">
-            <p className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wide text-success">
-              <span className="size-1.5 rounded-full bg-success" />
-              Ofertas positivas
-            </p>
-            <div className="mt-2 flex items-baseline justify-between">
-              <p className="tabular text-success">
-                <span className="text-3xl font-bold">{positives}</span>
-                <span className="ml-1 text-sm text-muted-foreground">
-                  de {totalOffers}
-                </span>
-              </p>
-              <span className="tabular text-sm font-semibold text-success">
-                {posPct.toFixed(1)}%
-              </span>
-            </div>
-            <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-secondary">
-              <div
-                className="h-full rounded-full bg-gradient-to-r from-success/60 to-success"
-                style={{ width: `${posPct}%` }}
-              />
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardContent className="py-4 px-5">
-            <p className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wide text-destructive">
-              <span className="size-1.5 rounded-full bg-destructive" />
-              Ofertas negativas
-            </p>
-            <div className="mt-2 flex items-baseline justify-between">
-              <p className="tabular text-destructive">
-                <span className="text-3xl font-bold">{negatives}</span>
-                <span className="ml-1 text-sm text-muted-foreground">
-                  de {totalOffers}
-                </span>
-              </p>
-              <span className="tabular text-sm font-semibold text-destructive">
-                {negPct.toFixed(1)}%
-              </span>
-            </div>
-            <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-secondary">
-              <div
-                className="h-full rounded-full bg-gradient-to-r from-destructive/60 to-destructive"
-                style={{ width: `${negPct}%` }}
-              />
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-
       {/* ── Resumo geral (todas as ofertas somadas) ── */}
       <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
         <Card>
@@ -270,6 +212,64 @@ export default async function OfertasPage(props: {
             <p className="mt-0.5 text-[11px] text-muted-foreground">
               {totalVendas} venda(s)
             </p>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* ── Top 3 ofertas em destaque (por lucro) ── */}
+      <TopOffers cards={cards} />
+
+      {/* ── Ofertas positivas x negativas ── */}
+      <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <Card>
+          <CardContent className="py-4 px-5">
+            <p className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wide text-success">
+              <span className="size-1.5 rounded-full bg-success" />
+              Ofertas positivas
+            </p>
+            <div className="mt-2 flex items-baseline justify-between">
+              <p className="tabular text-success">
+                <span className="text-3xl font-bold">{positives}</span>
+                <span className="ml-1 text-sm text-muted-foreground">
+                  de {totalOffers}
+                </span>
+              </p>
+              <span className="tabular text-sm font-semibold text-success">
+                {posPct.toFixed(1)}%
+              </span>
+            </div>
+            <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-secondary">
+              <div
+                className="h-full rounded-full bg-gradient-to-r from-success/60 to-success"
+                style={{ width: `${posPct}%` }}
+              />
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardContent className="py-4 px-5">
+            <p className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wide text-destructive">
+              <span className="size-1.5 rounded-full bg-destructive" />
+              Ofertas negativas
+            </p>
+            <div className="mt-2 flex items-baseline justify-between">
+              <p className="tabular text-destructive">
+                <span className="text-3xl font-bold">{negatives}</span>
+                <span className="ml-1 text-sm text-muted-foreground">
+                  de {totalOffers}
+                </span>
+              </p>
+              <span className="tabular text-sm font-semibold text-destructive">
+                {negPct.toFixed(1)}%
+              </span>
+            </div>
+            <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-secondary">
+              <div
+                className="h-full rounded-full bg-gradient-to-r from-destructive/60 to-destructive"
+                style={{ width: `${negPct}%` }}
+              />
+            </div>
           </CardContent>
         </Card>
       </div>
