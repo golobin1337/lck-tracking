@@ -137,6 +137,9 @@ export default async function OfertasPage(props: {
         <OverviewFilter basePath="/dashboard/ofertas" autoToday preset={preset} />
       </div>
 
+      {/* ── Top 3 ofertas em destaque (por lucro) ── */}
+      <TopOffers cards={cards} />
+
       {/* ── Resumo geral (todas as ofertas somadas) ── */}
       <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
         <Card>
@@ -209,9 +212,6 @@ export default async function OfertasPage(props: {
           </CardContent>
         </Card>
       </div>
-
-      {/* ── Top 3 ofertas em destaque (por lucro) ── */}
-      <TopOffers cards={cards} />
 
       <OfferCards cards={cards} />
     </>
