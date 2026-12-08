@@ -326,11 +326,12 @@ export default async function CampanhasPage(props: {
   }
 
   const lastUpdate = fetchedAt
-    ? new Date(fetchedAt).toLocaleTimeString('pt-BR', {
-        hour: '2-digit',
-        minute: '2-digit',
-        timeZone: 'America/Sao_Paulo',
-      })
+    ? (() => {
+        const sp = new Date(fetchedAt - 180 * 60000)
+        const hh = String(sp.getUTCHours()).padStart(2, '0')
+        const mm = String(sp.getUTCMinutes()).padStart(2, '0')
+        return `${hh}:${mm}`
+      })()
     : '—'
 
   return (

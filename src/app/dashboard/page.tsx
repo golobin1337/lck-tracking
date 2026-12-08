@@ -184,11 +184,12 @@ export default async function DashboardPage(props: {
           {meta.fetchedAt > 0 && (
             <>
               {' · última atualização '}
-              {new Date(meta.fetchedAt).toLocaleTimeString('pt-BR', {
-                hour: '2-digit',
-                minute: '2-digit',
-                timeZone: 'America/Sao_Paulo',
-              })}
+              {(() => {
+                const sp = new Date(meta.fetchedAt - 180 * 60000)
+                const hh = String(sp.getUTCHours()).padStart(2, '0')
+                const mm = String(sp.getUTCMinutes()).padStart(2, '0')
+                return `${hh}:${mm}`
+              })()}
             </>
           )}
           {' · cache de 20 min, rate limit conservador'}
