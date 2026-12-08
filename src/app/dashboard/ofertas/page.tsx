@@ -9,6 +9,7 @@ import { formatCurrency, cn } from '@/lib/utils'
 import { resolveRange } from '@/lib/date-range'
 import { OverviewFilter } from '@/components/dashboard/overview-filter'
 import { OfferCards, type OfferCardData } from './offer-cards'
+import { TopOffers } from './top-offers'
 
 type SP = { preset?: string; from?: string; to?: string; tz?: string }
 
@@ -208,6 +209,9 @@ export default async function OfertasPage(props: {
           </CardContent>
         </Card>
       </div>
+
+      {/* ── Top 3 ofertas em destaque (por lucro) ── */}
+      <TopOffers cards={cards} />
 
       <OfferCards cards={cards} />
     </>
