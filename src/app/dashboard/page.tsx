@@ -37,6 +37,7 @@ import {
   getAdClicksTotal,
   getAdSpendTotal,
   getAdSpendByHour,
+  getAdTotalsFetchedAt,
 } from '@/lib/meta-ads'
 import {
   Card,
@@ -50,8 +51,18 @@ import { formatCurrency, formatNumber, cn } from '@/lib/utils'
 async function getMetaData(
   range: DateRange,
   offerId: string | null
-): Promise<{ clicks: number; spend: number; spendByHour: number[] }> {
-  const zeros = { clicks: 0, spend: 0, spendByHour: new Array(24).fill(0) }
+): Promise<{
+  clicks: number
+  spend: number
+  spendByHour: number[]
+  fetchedAt: number
+}> {
+  const zeros = {
+    clicks: 0,
+    spend: 0,
+    spendByHour: new Array(24).fill(0),
+    fetchedAt: 0,
+  }
   const ownerId = await getOwnerUserId()
   if (!ownerId) return zeros
   const accounts = await getActiveAdAccounts(ownerId, offerId)
@@ -67,7 +78,8 @@ async function getMetaData(
       getAdSpendTotal(accounts, since, until),
       getAdSpendByHour(accounts, since, until),
     ])
-    return { clicks, spend, spendByHour }
+    const fetchedAt = getAdTotalsFetchedAt(accounts, since, until)
+    return { clicks, spend, spendByHour, fetchedAt }
   } catch {
     return zeros
   }
@@ -166,6 +178,19 @@ export default async function DashboardPage(props: {
         />
         <p className="mt-2 text-xs text-muted-foreground">
           Período: <span className="text-foreground">{fmtRangeLabel(range)}</span>
+        </p>
+        <p className="mt-1 text-[11px] text-muted-foreground/80">
+          Gastos do Meta Ads
+          {meta.fetchedAt > 0 && (
+            <>
+              {' · última atualização '}
+              {new Date(meta.fetchedAt).toLocaleTimeString('pt-BR', {
+                hour: '2-digit',
+                minute: '2-digit',
+              })}
+            </>
+          )}
+          {' · cache de 20 min, rate limit conservador'}
         </p>
       </div>
 

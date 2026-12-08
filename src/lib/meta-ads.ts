@@ -318,6 +318,20 @@ export async function fetchAdTotals(
   }
 }
 
+// Horário (ms) do dado em cache dos totais, para exibir "última atualização".
+export function getAdTotalsFetchedAt(
+  accounts: { id: string }[],
+  since: string,
+  until: string
+): number {
+  let t = 0
+  for (const a of accounts) {
+    const e = totalsCache.get(`${a.id}:${since}:${until}`)
+    if (e) t = Math.max(t, e.fetchedAt)
+  }
+  return t
+}
+
 // Soma os cliques de todas as contas ativas no período.
 export async function getAdClicksTotal(
   accounts: { id: string; ad_account_id: string; token: string }[],
