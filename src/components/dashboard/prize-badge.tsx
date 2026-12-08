@@ -129,7 +129,7 @@ export function PrizeTrophyMobile() {
       </button>
 
       {open && (
-        <div className="absolute left-0 top-full z-50 mt-2 w-56 rounded-xl border border-border bg-card p-3 shadow-xl">
+        <div className="absolute right-0 top-full z-50 mt-2 w-56 rounded-xl border border-border bg-card p-3 shadow-xl">
           <PrizeProgress cur={cur} target={target} pct={pct} />
           <p className="mt-2 text-[11px] text-muted-foreground">
             Premiação por faturamento total (pago) das ofertas.

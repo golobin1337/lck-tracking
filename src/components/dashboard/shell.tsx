@@ -171,7 +171,9 @@ export function DashboardShell({
             <Menu />
           </Button>
           <Brand />
-          <PrizeTrophyMobile />
+          <div className="ml-auto">
+            <PrizeTrophyMobile />
+          </div>
         </header>
 
         <main className="min-w-0 flex-1 p-4 md:p-6">{children}</main>
