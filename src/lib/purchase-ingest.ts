@@ -11,6 +11,7 @@ import { hashEmail, hashPhone, hashText, digitsOnly } from '@/lib/hash'
 import { sendMetaEvent, type MetaUserData, type MetaCustomData } from '@/lib/meta'
 import { sendGA4Event } from '@/lib/ga4'
 import { splitName } from '@/lib/wiapy'
+import { geoFromIp } from '@/lib/request'
 import type { Visitor, Geo } from '@/types/database'
 
 export type NormalizedStatus =
@@ -211,7 +212,12 @@ export async function processPurchase(
   const shouldDispatch =
     p.status === 'paid' && existing?.conversion_sent !== true
 
-  const geo: Geo = visitor?.geo ?? null
+  // Geo: do visitante casado; se não houver, geolocaliza o IP do comprador
+  // (vindo do webhook) para a venda aparecer no mapa mesmo sem visitante.
+  let geo: Geo = visitor?.geo ?? null
+  if (!geo && t.ip) {
+    geo = await geoFromIp(t.ip)
+  }
   const currencyBrl = 'BRL'
 
   const purchaseRow: Record<string, unknown> = {

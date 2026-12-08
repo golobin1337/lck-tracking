@@ -11,11 +11,11 @@ import { geoCentroid } from 'd3-geo'
 
 type Tip = { x: number; y: number; label: string } | null
 
-// Raio da bolha proporcional à contagem (com piso e teto legíveis).
+// Raio da bolha — pequeno e uniforme (estilo UTMify), leve variação por volume.
 function bubbleRadius(count: number, max: number): number {
   if (count <= 0 || max <= 0) return 0
-  const t = Math.sqrt(count / max) // sqrt dá uma escala mais suave por área
-  return 7 + 11 * t
+  const t = Math.sqrt(count / max)
+  return 4.5 + 3.5 * t // ~4.5 a 8
 }
 
 export function WorldMap({
@@ -93,38 +93,39 @@ export function WorldMap({
                     <circle
                       r={r}
                       fill="none"
-                      stroke="hsl(var(--primary))"
-                      strokeWidth={1.5}
+                      stroke="hsl(var(--cyan))"
+                      strokeWidth={1.2}
                     >
                       <animate
                         attributeName="r"
-                        values={`${r};${r * 2.1}`}
-                        dur="1.8s"
+                        values={`${r};${r * 2.6}`}
+                        dur="2s"
                         repeatCount="indefinite"
                       />
                       <animate
                         attributeName="opacity"
-                        values="0.7;0"
-                        dur="1.8s"
+                        values="0.6;0"
+                        dur="2s"
                         repeatCount="indefinite"
                       />
                     </circle>
-                    {/* Bolha fixa */}
+                    {/* Halo + bolha fixa */}
+                    <circle r={r * 1.4} fill="hsl(var(--cyan) / 0.18)" />
                     <circle
                       r={r}
-                      fill="hsl(var(--primary) / 0.35)"
-                      stroke="hsl(var(--primary))"
-                      strokeWidth={1.5}
+                      fill="hsl(var(--cyan) / 0.9)"
+                      stroke="#fff"
+                      strokeWidth={1.2}
                     />
-                    <circle r={Math.max(2.2, r * 0.3)} fill="hsl(var(--primary))" />
+                    <circle r={r * 0.4} fill="#fff" />
                     <text
-                      y={-r - 4}
+                      y={-r - 6}
                       textAnchor="middle"
-                      fontSize={12}
+                      fontSize={11}
                       fontWeight={700}
                       fill="#fff"
                       stroke="hsl(var(--background))"
-                      strokeWidth={0.6}
+                      strokeWidth={0.8}
                       paintOrder="stroke"
                     >
                       {count}

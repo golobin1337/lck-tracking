@@ -36,6 +36,37 @@ function safeDecode(v: string): string {
   }
 }
 
+// Geo a partir de um IP arbitrário (ex.: IP do comprador vindo do webhook, que
+// não está nos headers da Vercel). Best-effort: falha vira null. Usa ipwho.is
+// (grátis, https, sem chave) e retorna country_code ISO2 (igual aos headers).
+export async function geoFromIp(ip: string | null): Promise<Geo> {
+  if (!ip || isPrivateIp(ip)) return null
+  try {
+    const ctrl = new AbortController()
+    const timer = setTimeout(() => ctrl.abort(), 3000)
+    const res = await fetch(
+      `https://ipwho.is/${encodeURIComponent(ip)}?fields=success,country_code,region,city`,
+      { signal: ctrl.signal }
+    )
+    clearTimeout(timer)
+    if (!res.ok) return null
+    const b = (await res.json()) as {
+      success?: boolean
+      country_code?: string
+      region?: string
+      city?: string
+    }
+    if (!b?.success) return null
+    const country = b.country_code || null
+    const state = b.region || null
+    const city = b.city || null
+    if (!country && !state && !city) return null
+    return { country, state, city }
+  } catch {
+    return null
+  }
+}
+
 // IPs privados/locais não têm geo útil.
 export function isPrivateIp(ip: string | null): boolean {
   if (!ip) return true
