@@ -477,7 +477,7 @@ export default async function CampanhasPage(props: {
         Última atualização: {lastUpdate}
         {allCached && ' · em cache'}
         {throttled && ' · aguarde alguns minutos para atualizar de novo'}
-        {' · '}cache de 30 min, rate limit conservador
+        {' · '}cache de 20 min, rate limit conservador
       </p>
 
       <div className="mt-3">

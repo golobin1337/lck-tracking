@@ -8,8 +8,8 @@ import { GRAPH_API_VERSION } from '@/lib/meta'
 
 const GRAPH_API_BASE = 'https://graph.facebook.com'
 
-// Cache em memória (por instância). Serve dados por até 30 min.
-export const AD_INSIGHTS_TTL_MS = 30 * 60_000
+// Cache em memória (por instância). Serve dados por até 20 min.
+export const AD_INSIGHTS_TTL_MS = 20 * 60_000
 // Piso rígido entre chamadas reais à Meta por conta, mesmo em refresh manual.
 const MIN_REFRESH_MS = 5 * 60_000
 
