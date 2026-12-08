@@ -33,19 +33,24 @@ const MENU: PresetKey[] = [
   'custom',
 ]
 
-function startOfDay(d: Date) {
-  const x = new Date(d)
-  x.setHours(0, 0, 0, 0)
-  return x
+// Fuso fixo de São Paulo (America/Sao_Paulo, UTC-3, sem horário de verão).
+const SP = 180 // minutos
+
+// Componentes de calendário (ano/mês/dia) de "agora" no fuso de São Paulo.
+function spParts(now = new Date()) {
+  const t = new Date(now.getTime() - SP * 60000)
+  return { y: t.getUTCFullYear(), m: t.getUTCMonth(), d: t.getUTCDate() }
 }
-function endOfDay(d: Date) {
-  const x = new Date(d)
-  x.setHours(23, 59, 59, 999)
-  return x
+// Início (00:00) e fim (23:59:59.999) de um dia de SP, como instante UTC.
+function spStart(y: number, m: number, d: number) {
+  return new Date(Date.UTC(y, m, d) + SP * 60000)
+}
+function spEnd(y: number, m: number, d: number) {
+  return new Date(Date.UTC(y, m, d, 23, 59, 59, 999) + SP * 60000)
 }
 function parseDay(v: string) {
   const [y, m, d] = v.split('-').map(Number)
-  return new Date(y, (m || 1) - 1, d || 1)
+  return { y, m: (m || 1) - 1, d: d || 1 }
 }
 
 export function OverviewFilter({
@@ -75,10 +80,9 @@ export function OverviewFilter({
   // Inicializa inputs com o range vindo da URL.
   React.useEffect(() => {
     if (!from || !to) return
+    // Mostra a data no calendário de São Paulo (UTC-3), não no fuso do aparelho.
     const iso = (d: Date) =>
-      new Date(d.getTime() - d.getTimezoneOffset() * 60000)
-        .toISOString()
-        .slice(0, 10)
+      new Date(d.getTime() - SP * 60000).toISOString().slice(0, 10)
     if (preset === 'day') setSpecificDay(iso(new Date(from)))
     if (preset === 'custom') {
       setCustomFrom(iso(new Date(from)))
@@ -99,7 +103,7 @@ export function OverviewFilter({
   }, [open])
 
   function push(p: PresetKey, fromD: Date, toD: Date, replace = false) {
-    const tz = new Date().getTimezoneOffset()
+    const tz = SP // sempre São Paulo (UTC-3)
     // Preserva outros params (ex.: status) e reseta a paginação.
     const params = new URLSearchParams(searchParams?.toString() ?? '')
     params.set('preset', p)
@@ -114,33 +118,25 @@ export function OverviewFilter({
 
   function applyPreset(p: PresetKey, replace = false) {
     const now = new Date()
+    const { y, m, d } = spParts(now)
     if (p === 'max') {
-      return push(p, new Date(2020, 0, 1), endOfDay(now), replace)
+      return push(p, new Date(Date.UTC(2020, 0, 1)), now, replace)
     }
-    if (p === 'today') return push(p, startOfDay(now), endOfDay(now), replace)
+    if (p === 'today') return push(p, spStart(y, m, d), now, replace)
     if (p === 'yesterday') {
-      const y = new Date(now)
-      y.setDate(now.getDate() - 1)
-      return push(p, startOfDay(y), endOfDay(y), replace)
+      return push(p, spStart(y, m, d - 1), spEnd(y, m, d - 1), replace)
     }
     if (p === '7d') {
-      const s = new Date(now)
-      s.setDate(now.getDate() - 6)
-      return push(p, startOfDay(s), endOfDay(now), replace)
+      return push(p, spStart(y, m, d - 6), now, replace)
     }
     if (p === '30d') {
-      const s = new Date(now)
-      s.setDate(now.getDate() - 29)
-      return push(p, startOfDay(s), endOfDay(now), replace)
+      return push(p, spStart(y, m, d - 29), now, replace)
     }
     if (p === 'this_month') {
-      const s = new Date(now.getFullYear(), now.getMonth(), 1)
-      return push(p, startOfDay(s), endOfDay(now), replace)
+      return push(p, spStart(y, m, 1), now, replace)
     }
-    // last_month
-    const s = new Date(now.getFullYear(), now.getMonth() - 1, 1)
-    const e = new Date(now.getFullYear(), now.getMonth(), 0)
-    return push(p, startOfDay(s), endOfDay(e), replace)
+    // last_month: do dia 1 do mês passado até o último dia dele (dia 0 do mês atual).
+    return push(p, spStart(y, m - 1, 1), spEnd(y, m, 0), replace)
   }
 
   // Ao entrar sem período na URL, aplica "Hoje" no fuso local (corrige o
@@ -166,16 +162,18 @@ export function OverviewFilter({
 
   function applySpecific() {
     if (!specificDay) return
-    const d = parseDay(specificDay)
-    push('day', startOfDay(d), endOfDay(d))
+    const { y, m, d } = parseDay(specificDay)
+    push('day', spStart(y, m, d), spEnd(y, m, d))
   }
 
   function applyCustom() {
     if (!customFrom || !customTo) return
     let a = parseDay(customFrom)
     let b = parseDay(customTo)
-    if (a > b) [a, b] = [b, a]
-    push('custom', startOfDay(a), endOfDay(b))
+    const av = Date.UTC(a.y, a.m, a.d)
+    const bv = Date.UTC(b.y, b.m, b.d)
+    if (av > bv) [a, b] = [b, a]
+    push('custom', spStart(a.y, a.m, a.d), spEnd(b.y, b.m, b.d))
   }
 
   return (

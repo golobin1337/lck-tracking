@@ -49,8 +49,9 @@ const LEVELS: {
   { value: 'ad', label: 'Anúncios', tabLabel: 'ADs de 1 campanha', column: 'utm_content', icon: MonitorSmartphone },
 ]
 
-// Converte o date_preset do Meta num intervalo de datas (BRT, UTC-3) para
-// filtrar a receita/vendas e alinhar com o gasto do período.
+// Converte o date_preset do Meta num intervalo de datas no fuso de São Paulo
+// (America/Sao_Paulo, UTC-3) para filtrar a receita/vendas e alinhar com o
+// gasto do período.
 const BRT = 180
 function presetRange(preset: DatePreset): { from: string; to: string } {
   const now = new Date()
