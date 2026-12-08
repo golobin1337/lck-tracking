@@ -1,7 +1,8 @@
 'use client'
 
 import { useState, useTransition } from 'react'
-import { useRouter } from 'next/navigation'
+import Link from 'next/link'
+import { useRouter, usePathname, useSearchParams } from 'next/navigation'
 import { Info, Pencil, Check, X, LoaderCircle } from 'lucide-react'
 import { formatCurrency, formatNumber, cn } from '@/lib/utils'
 import {
@@ -14,6 +15,8 @@ export type FlatCampaign = {
   name: string
   status: string
   budget: number | null
+  budgetNative?: number | null
+  currency?: string
   budgetType?: 'daily' | 'lifetime' | null
   spend: number
   revenue: number
@@ -79,15 +82,26 @@ function StatusToggle({
   )
 }
 
+const CURRENCY_SYMBOL: Record<string, string> = {
+  BRL: 'R$',
+  EUR: '€',
+  USD: '$',
+  GBP: '£',
+}
+
 function BudgetCell({
   campaignId,
   accountId,
   budget,
+  budgetNative,
+  currency,
   budgetType,
 }: {
   campaignId: string
   accountId: string
   budget: number | null
+  budgetNative: number | null
+  currency: string
   budgetType: 'daily' | 'lifetime' | null
 }) {
   const router = useRouter()
@@ -98,26 +112,33 @@ function BudgetCell({
 
   const editable = !!budget && budget > 0 && !!accountId
   const type: 'daily' | 'lifetime' = budgetType === 'lifetime' ? 'lifetime' : 'daily'
+  // Edita-se SEMPRE na moeda da conta (o que a Meta espera). O valor em BRL
+  // é só para exibição; nativo é o que vai pra Meta.
+  const nativeVal = budgetNative ?? budget
+  const cur = (currency || 'BRL').toUpperCase()
+  const symbol = CURRENCY_SYMBOL[cur] ?? cur
+  const isForeign = cur !== 'BRL'
 
   if (!editable) {
     return <span className="text-muted-foreground">—</span>
   }
 
   function open() {
-    setValue(String(budget!.toFixed(2)).replace('.', ','))
+    setValue(String((nativeVal as number).toFixed(2)).replace('.', ','))
     setError(null)
     setEditing(true)
   }
 
   function save() {
-    const reais = parseFloat(value.replace(/\./g, '').replace(',', '.'))
-    if (!Number.isFinite(reais) || reais <= 0) {
+    const amount = parseFloat(value.replace(/\./g, '').replace(',', '.'))
+    if (!Number.isFinite(amount) || amount <= 0) {
       setError('Valor inválido')
       return
     }
     setError(null)
     startTransition(async () => {
-      const res = await setCampaignBudget(campaignId, accountId, reais, type)
+      // amount já está na moeda da conta → a action manda direto pra Meta.
+      const res = await setCampaignBudget(campaignId, accountId, amount, type)
       if (!res.ok) {
         setError(res.error ?? 'Erro ao salvar')
       } else {
@@ -131,7 +152,7 @@ function BudgetCell({
     return (
       <div className="flex flex-col items-end gap-1">
         <div className="flex items-center gap-1">
-          <span className="text-xs text-muted-foreground">R$</span>
+          <span className="text-xs text-muted-foreground">{symbol}</span>
           <input
             autoFocus
             value={value}
@@ -165,6 +186,11 @@ function BudgetCell({
             <X className="size-4" />
           </button>
         </div>
+        {isForeign && !error && (
+          <span className="text-[11px] text-muted-foreground">
+            valor em {symbol} ({cur}) — moeda da conta
+          </span>
+        )}
         {error && <span className="text-[11px] text-destructive">{error}</span>}
       </div>
     )
@@ -203,10 +229,26 @@ function Money({ v, color }: { v: number; color?: boolean }) {
 export function CampaignsFlat({
   rows,
   nameLabel = 'Campanha',
+  selectable = false,
+  selectedId = null,
 }: {
   rows: FlatCampaign[]
   nameLabel?: string
+  selectable?: boolean
+  selectedId?: string | null
 }) {
+  const pathname = usePathname()
+  const searchParams = useSearchParams()
+
+  // Link de seleção da campanha (drill-down CJs/ADs). Clicar de novo desmarca.
+  function selectHref(id: string) {
+    const params = new URLSearchParams(searchParams?.toString() ?? '')
+    if (selectedId === id) params.delete('camp')
+    else params.set('camp', id)
+    params.set('level', 'campaign')
+    return `${pathname}?${params.toString()}`
+  }
+
   if (rows.length === 0) {
     return (
       <p className="py-12 text-center text-sm text-muted-foreground">
@@ -283,6 +325,7 @@ export function CampaignsFlat({
         <table className="w-full text-sm [&_td:not(:first-child)]:border-l [&_td:not(:first-child)]:border-border/20 [&_th:not(:first-child)]:border-l [&_th:not(:first-child)]:border-border/20">
           <thead>
             <tr className="border-b border-border bg-secondary/40">
+              {selectable && <th className="w-10 px-3 py-3" />}
               <Head>Status</Head>
               <Head>{nameLabel}</Head>
               <Head right hint="Faturamento menos gastos com anúncios">Lucro</Head>
@@ -318,8 +361,34 @@ export function CampaignsFlat({
               return (
                 <tr
                   key={r.id}
-                  className="border-b border-border/40 transition-colors last:border-0 hover:bg-secondary/30"
+                  className={cn(
+                    'border-b border-border/40 transition-colors last:border-0 hover:bg-secondary/30',
+                    selectable && selectedId === r.id && 'bg-primary/10'
+                  )}
                 >
+                  {selectable && (
+                    <td className="px-3 py-4">
+                      <Link
+                        href={selectHref(r.id)}
+                        scroll={false}
+                        title={
+                          selectedId === r.id
+                            ? 'Desmarcar campanha'
+                            : 'Selecionar p/ ver conjuntos e anúncios'
+                        }
+                        className={cn(
+                          'flex size-4 items-center justify-center rounded-full border transition-colors',
+                          selectedId === r.id
+                            ? 'border-primary bg-primary'
+                            : 'border-muted-foreground/40 hover:border-primary'
+                        )}
+                      >
+                        {selectedId === r.id && (
+                          <span className="size-1.5 rounded-full bg-white" />
+                        )}
+                      </Link>
+                    </td>
+                  )}
                   <td className="px-4 py-4">
                     <StatusToggle
                       entityId={r.id}
@@ -341,6 +410,8 @@ export function CampaignsFlat({
                       campaignId={r.id}
                       accountId={r.accountId}
                       budget={r.budget}
+                      budgetNative={r.budgetNative ?? null}
+                      currency={r.currency ?? 'BRL'}
                       budgetType={r.budgetType ?? null}
                     />
                   </td>
@@ -401,6 +472,7 @@ export function CampaignsFlat({
           </tbody>
           <tfoot>
             <tr className="border-t-2 border-border bg-secondary/50 font-semibold">
+              {selectable && <td className="px-3 py-4" />}
               <td className="px-4 py-4" />
               <td className="px-4 py-4">
                 {sorted.length} {nameLabel.toLowerCase()}s

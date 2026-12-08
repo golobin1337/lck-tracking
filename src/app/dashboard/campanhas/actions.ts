@@ -65,7 +65,9 @@ export async function toggleAdStatus(
 export async function setCampaignBudget(
   campaignId: string,
   accountId: string,
-  budgetReais: number,
+  // Valor NA MOEDA DA CONTA (EUR, USD, BRL…), não em BRL. A Meta espera o
+  // orçamento na moeda da conta; converter pra BRL aqui inflaria o valor.
+  budgetNative: number,
   budgetType: 'daily' | 'lifetime'
 ): Promise<{ ok: boolean; error?: string }> {
   const supabase = await createClient()
@@ -74,7 +76,7 @@ export async function setCampaignBudget(
   } = await supabase.auth.getUser()
   if (!user) return { ok: false, error: 'Não autenticado' }
 
-  if (!Number.isFinite(budgetReais) || budgetReais <= 0) {
+  if (!Number.isFinite(budgetNative) || budgetNative <= 0) {
     return { ok: false, error: 'Orçamento inválido' }
   }
 
@@ -91,7 +93,7 @@ export async function setCampaignBudget(
   const token = await decrypt(admin, account.ads_token_enc)
   if (!token) return { ok: false, error: 'Token não encontrado' }
 
-  const budgetCents = Math.round(budgetReais * 100)
+  const budgetCents = Math.round(budgetNative * 100)
   const result = await updateCampaignBudget(
     campaignId,
     token,

@@ -32,19 +32,21 @@ type SP = {
   refresh?: string
   q?: string
   level?: string
+  camp?: string
 }
 
 type Level = 'account' | 'campaign' | 'adset' | 'ad'
 const LEVELS: {
   value: Level
-  label: string
+  label: string // singular, para o filtro por nome
+  tabLabel: string // rótulo da aba
   column: 'utm_campaign' | 'utm_medium' | 'utm_content'
   icon: typeof Building2
 }[] = [
-  { value: 'account', label: 'Contas', column: 'utm_campaign', icon: Building2 },
-  { value: 'campaign', label: 'Campanhas', column: 'utm_campaign', icon: FolderPlus },
-  { value: 'adset', label: 'Conjuntos', column: 'utm_medium', icon: LayoutGrid },
-  { value: 'ad', label: 'Anúncios', column: 'utm_content', icon: MonitorSmartphone },
+  { value: 'account', label: 'Contas', tabLabel: 'Contas', column: 'utm_campaign', icon: Building2 },
+  { value: 'campaign', label: 'Campanhas', tabLabel: 'Campanhas', column: 'utm_campaign', icon: FolderPlus },
+  { value: 'adset', label: 'Conjuntos', tabLabel: 'CJs de 1 campanha', column: 'utm_medium', icon: LayoutGrid },
+  { value: 'ad', label: 'Anúncios', tabLabel: 'ADs de 1 campanha', column: 'utm_content', icon: MonitorSmartphone },
 ]
 
 // Converte o date_preset do Meta num intervalo de datas (BRT, UTC-3) para
@@ -116,6 +118,8 @@ export default async function CampanhasPage(props: {
   const levelCfg =
     LEVELS.find((l) => l.value === sp.level) ?? LEVELS[0]
   const level = levelCfg.value
+  // Campanha selecionada para o drill-down (abas CJs/ADs de 1 campanha).
+  const camp = sp.camp && sp.camp !== '' ? sp.camp : null
 
   // Estado vazio: nenhuma conta configurada.
   if (accounts.length === 0) {
@@ -229,7 +233,11 @@ export default async function CampanhasPage(props: {
       }
     })
   } else {
-    const allRows: AdInsightRow[] = results.flatMap((r) => r.rows)
+    let allRows: AdInsightRow[] = results.flatMap((r) => r.rows)
+    // Drill-down: em CJs/ADs de 1 campanha, mostra só os filhos da campanha selecionada.
+    if ((level === 'adset' || level === 'ad') && camp) {
+      allRows = allRows.filter((r) => r.campaign_id === camp)
+    }
     const groups = new Map<
       string,
       { id: string; name: string; spend: number; clicks: number; impressions: number; reach: number; video_views_3s: number; thruplay: number; video_p100: number; ic: number }
@@ -267,6 +275,9 @@ export default async function CampanhasPage(props: {
         name: g.name,
         status: campMeta[g.id]?.status ?? '',
         budget: level === 'campaign' ? campMeta[g.id]?.budget ?? null : null,
+        budgetNative:
+          level === 'campaign' ? campMeta[g.id]?.budgetNative ?? null : null,
+        currency: campMeta[g.id]?.currency ?? 'BRL',
         budgetType:
           level === 'campaign' ? campMeta[g.id]?.budgetType ?? null : null,
         spend: g.spend,
@@ -283,6 +294,17 @@ export default async function CampanhasPage(props: {
       }
     })
   }
+  // Nome da campanha selecionada (para o cabeçalho das abas de drill-down).
+  let campName: string | null = null
+  if (camp) {
+    for (const r of results.flatMap((x) => x.rows)) {
+      if (r.campaign_id === camp) {
+        campName = r.campaign_name
+        break
+      }
+    }
+  }
+
   const q = (sp.q ?? '').trim().toLowerCase()
   if (q) flatRows = flatRows.filter((r) => r.name.toLowerCase().includes(q))
 
@@ -294,6 +316,9 @@ export default async function CampanhasPage(props: {
     params.set('account', patch.account ?? selected)
     params.set('preset', patch.preset ?? preset)
     params.set('level', patch.level ?? level)
+    // camp: '' no patch limpa a seleção; undefined mantém a atual.
+    const nextCamp = patch.camp !== undefined ? patch.camp : camp
+    if (nextCamp) params.set('camp', nextCamp)
     if (sp.q) params.set('q', sp.q)
     if (patch.refresh) params.set('refresh', '1')
     return `/dashboard/campanhas?${params.toString()}`
@@ -330,6 +355,7 @@ export default async function CampanhasPage(props: {
         {LEVELS.map((l) => {
           const Icon = l.icon
           const active = level === l.value
+          const isDrill = l.value === 'adset' || l.value === 'ad'
           return (
             <Link
               key={l.value}
@@ -341,11 +367,39 @@ export default async function CampanhasPage(props: {
               }`}
             >
               <Icon className="size-4" />
-              {l.label}
+              {l.label === 'Campanhas' ? 'Campanhas' : l.tabLabel}
+              {l.value === 'campaign' && camp && (
+                <span className="ml-1 inline-flex items-center gap-1 rounded-md bg-primary/20 px-1.5 py-0.5 text-[11px] text-primary">
+                  1 item
+                </span>
+              )}
+              {isDrill && !camp && (
+                <span className="ml-1 text-[11px] text-muted-foreground/70">
+                  (selecione)
+                </span>
+              )}
             </Link>
           )
         })}
       </div>
+
+      {/* Banner da campanha selecionada no drill-down */}
+      {(level === 'adset' || level === 'ad') && camp && (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-primary/30 bg-primary/5 px-4 py-2.5 text-sm">
+          <span>
+            {level === 'adset' ? 'Conjuntos' : 'Anúncios'} da campanha:{' '}
+            <span className="font-medium text-foreground">
+              {campName ?? camp}
+            </span>
+          </span>
+          <Link
+            href={hrefWith({ level: 'campaign', camp: '' })}
+            className="text-xs text-primary underline-offset-4 hover:underline"
+          >
+            ← voltar às campanhas
+          </Link>
+        </div>
+      )}
 
       {/* Filtros */}
       <Card className="mb-4">
@@ -428,7 +482,21 @@ export default async function CampanhasPage(props: {
       </p>
 
       <div className="mt-3">
-        <CampaignsFlat rows={flatRows} nameLabel={levelCfg.label.slice(0, -1)} />
+        {(level === 'adset' || level === 'ad') && !camp ? (
+          <Card>
+            <CardContent className="py-12 text-center text-sm text-muted-foreground">
+              Selecione uma campanha na aba <b>Campanhas</b> para ver{' '}
+              {level === 'adset' ? 'os conjuntos' : 'os anúncios'} dela.
+            </CardContent>
+          </Card>
+        ) : (
+          <CampaignsFlat
+            rows={flatRows}
+            nameLabel={levelCfg.label.slice(0, -1)}
+            selectable={level === 'campaign'}
+            selectedId={camp}
+          />
+        )}
       </div>
     </>
   )

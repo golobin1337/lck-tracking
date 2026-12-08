@@ -414,7 +414,9 @@ export async function getAdSpendByHour(
 // ---- Metadados (status + orçamento) de campanhas, conjuntos e anúncios ----
 export type CampaignMeta = {
   status: string
-  budget: number | null
+  budget: number | null // em BRL (convertido) — só para exibição
+  budgetNative: number | null // na moeda da conta — para editar na Meta
+  currency: string // moeda da conta (BRL, EUR, …)
   budgetType: 'daily' | 'lifetime' | null
 }
 const campMetaCache = new Map<
@@ -449,7 +451,8 @@ async function fetchCampaignMetaAccount(account: {
       return cached?.map ?? empty
     }
     markMetaUp()
-    const rate = await fxToBrl(body?.currency)
+    const currency = String(body?.currency || 'BRL').toUpperCase()
+    const rate = await fxToBrl(currency)
     const map: Record<string, CampaignMeta> = {}
     for (const c of body?.campaigns?.data ?? []) {
       const dailyCents = Number(c.daily_budget ?? 0)
@@ -458,18 +461,24 @@ async function fetchCampaignMetaAccount(account: {
       map[String(c.id)] = {
         status: String(c.effective_status ?? ''),
         budget: cents > 0 ? (cents / 100) * rate : null,
+        budgetNative: cents > 0 ? cents / 100 : null,
+        currency,
         budgetType: dailyCents > 0 ? 'daily' : lifeCents > 0 ? 'lifetime' : null,
       }
       for (const as of c.adsets?.data ?? []) {
         map[String(as.id)] = {
           status: String(as.effective_status ?? ''),
           budget: null,
+          budgetNative: null,
+          currency,
           budgetType: null,
         }
         for (const ad of as.ads?.data ?? []) {
           map[String(ad.id)] = {
             status: String(ad.effective_status ?? ''),
             budget: null,
+            budgetNative: null,
+            currency,
             budgetType: null,
           }
         }
