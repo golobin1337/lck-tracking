@@ -88,6 +88,17 @@ export type AdInsightRow = {
   video_p95: number
   video_p100: number
   video_avg_time: number
+  // Checkouts iniciados (ação initiate_checkout reportada pela Meta) — igual UTMify.
+  ic: number
+}
+
+// Soma o valor de uma action_type específica dentro de um array de actions.
+function extractActionType(actions: unknown, type: string): number {
+  if (!Array.isArray(actions)) return 0
+  const item = actions.find(
+    (a: Record<string, unknown>) => a.action_type === type
+  )
+  return Number(item?.value ?? 0)
 }
 
 function extractActionValue(actions: unknown): number {
@@ -227,6 +238,7 @@ export async function fetchAdInsights(
       video_p95: extractValueSum(r.video_p95_watched_actions),
       video_p100: extractValueSum(r.video_p100_watched_actions),
       video_avg_time: extractValueSum(r.video_avg_time_watched_actions),
+      ic: extractActionType(r.actions, 'initiate_checkout'),
     }))
     const result: CacheEntry = { rows, fetchedAt: now, error: null }
     cache.set(key, result)

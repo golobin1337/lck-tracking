@@ -3,7 +3,7 @@ import { RefreshCw, Play, Trophy, TrendingUp, Flame, AlertTriangle } from 'lucid
 import { createClient } from '@/lib/supabase/server'
 import { getCurrentOfferId } from '@/lib/offers'
 import { getActiveAdAccounts } from '@/lib/destinations'
-import { getRevenueByMetaId, getCheckoutByMetaId } from '@/lib/analytics'
+import { getRevenueByMetaId } from '@/lib/analytics'
 import {
   fetchAdInsights,
   fetchAdCreatives,
@@ -190,10 +190,9 @@ export default async function CriativosPage(props: {
     selected === 'all' ? accounts : accounts.filter((a) => a.id === selected)
   const range = presetRange(preset)
 
-  const [revById, icById, results, campMeta, ...creativeMaps] =
+  const [revById, results, campMeta, ...creativeMaps] =
     await Promise.all([
       getRevenueByMetaId(supabase, 'utm_content', offerId, range),
-      getCheckoutByMetaId(supabase, 'utm_content', offerId, range),
       Promise.all(
         toQuery.map((acc) =>
           fetchAdInsights(
@@ -242,6 +241,7 @@ export default async function CriativosPage(props: {
     p95: number
     p100: number
     avgTimeXplays: number
+    ic: number
   }
   const groups = new Map<string, G>()
   for (const r of allRows) {
@@ -264,6 +264,7 @@ export default async function CriativosPage(props: {
         p95: 0,
         p100: 0,
         avgTimeXplays: 0,
+        ic: 0,
       }
     e.spend += r.spend
     e.clicks += r.clicks
@@ -277,6 +278,7 @@ export default async function CriativosPage(props: {
     e.p95 += r.video_p95
     e.p100 += r.video_p100
     e.avgTimeXplays += r.video_avg_time * r.video_plays
+    e.ic += r.ic
     groups.set(r.ad_id, e)
   }
 
@@ -291,7 +293,7 @@ export default async function CriativosPage(props: {
       spend: g.spend,
       revenue: rev?.revenue ?? 0,
       sales: rev?.count ?? 0,
-      ic: icById.get(g.id) ?? 0,
+      ic: g.ic,
       clicks: g.clicks,
       impressions: g.impressions,
       views3s: g.views3s,

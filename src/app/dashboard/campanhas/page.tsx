@@ -9,7 +9,7 @@ import {
 import { createClient } from '@/lib/supabase/server'
 import { getCurrentOfferId } from '@/lib/offers'
 import { getActiveAdAccounts } from '@/lib/destinations'
-import { getRevenueByMetaId, getCheckoutByMetaId } from '@/lib/analytics'
+import { getRevenueByMetaId } from '@/lib/analytics'
 import {
   fetchAdInsights,
   getCampaignMeta,
@@ -147,9 +147,8 @@ export default async function CampanhasPage(props: {
   const range = presetRange(preset)
 
   const revColumn = level === 'account' ? 'utm_campaign' : levelCfg.column
-  const [revById, icById, paidCountRes, results, campMeta] = await Promise.all([
+  const [revById, paidCountRes, results, campMeta] = await Promise.all([
     getRevenueByMetaId(supabase, revColumn, offerId, range),
-    getCheckoutByMetaId(supabase, revColumn, offerId, range),
     (() => {
       let q = supabase
         .from('purchases')
@@ -211,14 +210,13 @@ export default async function CampanhasPage(props: {
       const video_views_3s = accRows.reduce((s, r) => s + r.video_views_3s, 0)
       const thruplay = accRows.reduce((s, r) => s + r.thruplay, 0)
       const video_p100 = accRows.reduce((s, r) => s + r.video_p100, 0)
+      const ic = accRows.reduce((s, r) => s + r.ic, 0)
       const campIds = new Set(accRows.map((r) => r.campaign_id))
       let revenue = 0
       let sales = 0
-      let ic = 0
       for (const cid of campIds) {
         const rev = revById.get(cid)
         if (rev) { revenue += rev.revenue; sales += rev.count }
-        ic += icById.get(cid) ?? 0
       }
       return {
         id: acc.id,
@@ -234,7 +232,7 @@ export default async function CampanhasPage(props: {
     const allRows: AdInsightRow[] = results.flatMap((r) => r.rows)
     const groups = new Map<
       string,
-      { id: string; name: string; spend: number; clicks: number; impressions: number; reach: number; video_views_3s: number; thruplay: number; video_p100: number }
+      { id: string; name: string; spend: number; clicks: number; impressions: number; reach: number; video_views_3s: number; thruplay: number; video_p100: number; ic: number }
     >()
     for (const r of allRows) {
       const id =
@@ -250,7 +248,7 @@ export default async function CampanhasPage(props: {
             ? r.adset_name
             : r.ad_name
       if (!id) continue
-      const e = groups.get(id) ?? { id, name, spend: 0, clicks: 0, impressions: 0, reach: 0, video_views_3s: 0, thruplay: 0, video_p100: 0 }
+      const e = groups.get(id) ?? { id, name, spend: 0, clicks: 0, impressions: 0, reach: 0, video_views_3s: 0, thruplay: 0, video_p100: 0, ic: 0 }
       e.spend += r.spend
       e.clicks += r.clicks
       e.impressions += r.impressions
@@ -258,6 +256,7 @@ export default async function CampanhasPage(props: {
       e.video_views_3s += r.video_views_3s
       e.thruplay += r.thruplay
       e.video_p100 += r.video_p100
+      e.ic += r.ic
       groups.set(id, e)
     }
 
@@ -279,7 +278,7 @@ export default async function CampanhasPage(props: {
         video_p100: g.video_p100,
         revenue: rev?.revenue ?? 0,
         sales: rev?.count ?? 0,
-        ic: icById.get(g.id) ?? 0,
+        ic: g.ic,
         accountId: entityAccount.get(g.id) ?? '',
       }
     })
