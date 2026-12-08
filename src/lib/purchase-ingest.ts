@@ -5,6 +5,7 @@
 // ============================================================
 
 import { createAdminClient } from '@/lib/supabase/admin'
+import { extractMetaId } from '@/lib/analytics'
 import { getActivePixels, getActiveGa4Accounts } from '@/lib/destinations'
 import { hashEmail, hashPhone, hashText, digitsOnly } from '@/lib/hash'
 import { sendMetaEvent, type MetaUserData, type MetaCustomData } from '@/lib/meta'
@@ -55,6 +56,37 @@ function extractFbclid(fbc?: string | null): string | null {
   return parts.length >= 4 ? parts.slice(3).join('.') : null
 }
 
+// Atribuição por ORIGEM: quando o rastreio da compra traz um id de anúncio da
+// Meta (no utm_content/campaign/medium), descobre a qual oferta esse anúncio
+// pertence olhando os eventos (events_log), cujo offer_id é carimbado pela PÁGINA
+// que o visitante acessou (data-offer do t.js) — ou seja, a origem real.
+// Isso corrige upsells/orderbumps que disparam o webhook com o token de OUTRA
+// oferta (ex.: Super Combo vendido no funil do Danone, mas webhook do Picolézão).
+// Se não achar nada, mantém a oferta do token.
+async function resolveOriginOffer(
+  admin: ReturnType<typeof createAdminClient>,
+  tracking: NormalizedPurchase['tracking'],
+  tokenOfferId: string
+): Promise<string> {
+  const pairs: { col: 'utm_content' | 'utm_campaign' | 'utm_medium'; id: string }[] = []
+  for (const col of ['utm_content', 'utm_campaign', 'utm_medium'] as const) {
+    const id = extractMetaId(tracking[col])
+    if (id) pairs.push({ col, id })
+  }
+  for (const { col, id } of pairs) {
+    const { data } = await admin
+      .from('events_log')
+      .select('offer_id')
+      .ilike(col, `%${id}%`)
+      .not('offer_id', 'is', null)
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .maybeSingle()
+    if (data?.offer_id) return data.offer_id as string
+  }
+  return tokenOfferId
+}
+
 export type ProcessResult = {
   ok: boolean
   transaction_id: string
@@ -75,6 +107,11 @@ export async function processPurchase(
   const t = p.tracking
   const emailHash = hashEmail(p.customer.email)
   const phoneHash = hashPhone(p.customer.phone)
+
+  // ---- Atribuição por origem ----
+  // Se o anúncio no rastreio pertence a outra oferta, usa a oferta de origem
+  // (não a do token do webhook). Resolve upsell/orderbump cross-funil.
+  offerId = await resolveOriginOffer(admin, t, offerId)
 
   // ---- Vincular visitante / trck_user_id ----
   const utmTrck = t.utm_content?.trim() || null
