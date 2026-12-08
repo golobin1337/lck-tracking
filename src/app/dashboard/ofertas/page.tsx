@@ -163,19 +163,25 @@ export default async function OfertasPage(props: {
         </Card>
         <Card
           className={cn(
-            totalLucro > 0 && 'border-success/40',
-            totalLucro < 0 && 'border-destructive/40'
+            'relative overflow-hidden',
+            totalLucro >= 0 && 'border-success/40 bg-success/5',
+            totalLucro < 0 && 'border-destructive/40 bg-destructive/5'
           )}
         >
+          {/* Linha de destaque no topo */}
+          <div
+            className={cn(
+              'absolute inset-x-0 top-0 h-0.5',
+              totalLucro >= 0
+                ? 'bg-gradient-to-r from-success/30 via-success to-success/30'
+                : 'bg-gradient-to-r from-destructive/30 via-destructive to-destructive/30'
+            )}
+          />
           <CardContent className="py-4 px-5">
             <p
               className={cn(
                 'text-xs font-medium',
-                totalLucro > 0
-                  ? 'text-success'
-                  : totalLucro < 0
-                    ? 'text-destructive'
-                    : 'text-muted-foreground'
+                totalLucro >= 0 ? 'text-success' : 'text-destructive'
               )}
             >
               Lucro total
@@ -183,11 +189,7 @@ export default async function OfertasPage(props: {
             <p
               className={cn(
                 'mt-1 text-2xl font-semibold tabular',
-                totalLucro > 0
-                  ? 'text-success'
-                  : totalLucro < 0
-                    ? 'text-destructive'
-                    : ''
+                totalLucro >= 0 ? 'text-success' : 'text-destructive'
               )}
             >
               {formatCurrency(totalLucro)}
