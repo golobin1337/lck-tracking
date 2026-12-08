@@ -1,9 +1,22 @@
 'use client'
 
 import * as React from 'react'
-import { ComposableMap, Geographies, Geography } from 'react-simple-maps'
+import {
+  ComposableMap,
+  Geographies,
+  Geography,
+  Marker,
+} from 'react-simple-maps'
+import { geoCentroid } from 'd3-geo'
 
 type Tip = { x: number; y: number; label: string } | null
+
+// Raio da bolha proporcional à contagem (com piso e teto legíveis).
+function bubbleRadius(count: number, max: number): number {
+  if (count <= 0 || max <= 0) return 0
+  const t = Math.sqrt(count / max) // sqrt dá uma escala mais suave por área
+  return 7 + 11 * t
+}
 
 export function WorldMap({
   counts,
@@ -32,35 +45,74 @@ export function WorldMap({
         style={{ width: '100%', height: 'auto' }}
       >
         <Geographies geography="/geo/world-110m.json">
-          {({ geographies }) =>
-            geographies.map((geo) => {
-              const id = String(geo.id)
-              const count = counts[id] ?? 0
-              const name = geo.properties?.name ?? ''
-              return (
-                <Geography
-                  key={geo.rsmKey}
-                  geography={geo}
-                  fill={hoverId === id ? 'hsl(var(--primary))' : colorFor(id)}
-                  stroke="hsl(var(--border))"
-                  strokeWidth={0.4}
-                  onMouseMove={(e: React.MouseEvent) => {
-                    setHoverId(id)
-                    setTip({
-                      x: e.clientX,
-                      y: e.clientY,
-                      label: `${name}: ${count}`,
-                    })
-                  }}
-                  onMouseLeave={() => {
-                    setHoverId(null)
-                    setTip(null)
-                  }}
-                  style={{ outline: 'none' }}
-                />
-              )
-            })
-          }
+          {({ geographies }) => (
+            <>
+              {geographies.map((geo) => {
+                const id = String(geo.id)
+                const count = counts[id] ?? 0
+                const name = geo.properties?.name ?? ''
+                return (
+                  <Geography
+                    key={geo.rsmKey}
+                    geography={geo}
+                    fill={hoverId === id ? 'hsl(var(--primary))' : colorFor(id)}
+                    stroke="hsl(var(--border))"
+                    strokeWidth={0.4}
+                    onMouseMove={(e: React.MouseEvent) => {
+                      setHoverId(id)
+                      setTip({
+                        x: e.clientX,
+                        y: e.clientY,
+                        label: `${name}: ${count}`,
+                      })
+                    }}
+                    onMouseLeave={() => {
+                      setHoverId(null)
+                      setTip(null)
+                    }}
+                    style={{ outline: 'none' }}
+                  />
+                )
+              })}
+
+              {/* Marcadores: bolha com o nº de visitantes no local do país */}
+              {geographies.map((geo) => {
+                const id = String(geo.id)
+                const count = counts[id] ?? 0
+                if (count <= 0) return null
+                const [lng, lat] = geoCentroid(geo)
+                if (!Number.isFinite(lng) || !Number.isFinite(lat)) return null
+                const r = bubbleRadius(count, max)
+                return (
+                  <Marker
+                    key={`m-${geo.rsmKey}`}
+                    coordinates={[lng, lat]}
+                    style={{ pointerEvents: 'none' }}
+                  >
+                    <circle
+                      r={r}
+                      fill="hsl(var(--primary) / 0.35)"
+                      stroke="hsl(var(--primary))"
+                      strokeWidth={1.5}
+                    />
+                    <circle r={2.2} fill="hsl(var(--primary))" />
+                    <text
+                      y={-r - 4}
+                      textAnchor="middle"
+                      fontSize={12}
+                      fontWeight={700}
+                      fill="#fff"
+                      stroke="hsl(var(--background))"
+                      strokeWidth={0.6}
+                      paintOrder="stroke"
+                    >
+                      {count}
+                    </text>
+                  </Marker>
+                )
+              })}
+            </>
+          )}
         </Geographies>
       </ComposableMap>
 
