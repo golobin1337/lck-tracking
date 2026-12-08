@@ -480,21 +480,12 @@ export default async function CampanhasPage(props: {
       </p>
 
       <div className="mt-3">
-        {(level === 'adset' || level === 'ad') && !camp ? (
-          <Card>
-            <CardContent className="py-12 text-center text-sm text-muted-foreground">
-              Selecione uma campanha na aba <b>Campanhas</b> para ver{' '}
-              {level === 'adset' ? 'os conjuntos' : 'os anúncios'} dela.
-            </CardContent>
-          </Card>
-        ) : (
-          <CampaignsFlat
-            rows={flatRows}
-            nameLabel={levelCfg.label.slice(0, -1)}
-            selectable={level === 'campaign'}
-            selectedId={camp}
-          />
-        )}
+        <CampaignsFlat
+          rows={flatRows}
+          nameLabel={levelCfg.label.slice(0, -1)}
+          selectable={level === 'campaign'}
+          selectedId={camp}
+        />
       </div>
     </>
   )
