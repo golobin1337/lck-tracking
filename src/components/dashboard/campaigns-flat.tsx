@@ -257,7 +257,10 @@ export function CampaignsFlat({
     )
   }
 
-  const sorted = [...rows].sort((a, b) => b.spend - a.spend)
+  // Ordena por nº de vendas (desc), desempatando por gastos (desc) — igual UTMify.
+  const sorted = [...rows].sort(
+    (a, b) => b.sales - a.sales || b.spend - a.spend
+  )
 
   const t = sorted.reduce(
     (acc, r) => {
