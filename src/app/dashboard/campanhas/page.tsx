@@ -9,7 +9,8 @@ import {
 import { createClient } from '@/lib/supabase/server'
 import { getCurrentOfferId } from '@/lib/offers'
 import { getActiveAdAccounts } from '@/lib/destinations'
-import { getRevenueByMetaId } from '@/lib/analytics'
+import { getRevenueByMetaId, getOtherSourcesTree } from '@/lib/analytics'
+import { SourcesTree } from '@/components/dashboard/sources-tree'
 import {
   fetchAdInsights,
   getCampaignMeta,
@@ -152,7 +153,8 @@ export default async function CampanhasPage(props: {
   const range = presetRange(preset)
 
   const revColumn = level === 'account' ? 'utm_campaign' : levelCfg.column
-  const [revById, paidCountRes, results, campMeta] = await Promise.all([
+  const [revById, paidCountRes, results, campMeta, otherSources] =
+    await Promise.all([
     getRevenueByMetaId(supabase, revColumn, offerId, range),
     (() => {
       let q = supabase
@@ -180,6 +182,7 @@ export default async function CampanhasPage(props: {
         token: a.token,
       }))
     ),
+    getOtherSourcesTree(supabase, range, offerId),
   ])
 
   let fetchedAt = 0
@@ -490,6 +493,18 @@ export default async function CampanhasPage(props: {
           selectedId={camp}
         />
       </div>
+
+      {/* ── Outras fontes (tráfego sem anúncio da Meta) ── */}
+      <Card className="mt-6">
+        <CardContent className="pt-5">
+          <h2 className="text-base font-semibold">Outras fontes</h2>
+          <p className="mt-0.5 mb-3 text-xs text-muted-foreground">
+            Tráfego sem anúncio da Meta (bio, stories, direto, orgânico…) em{' '}
+            <b>fonte → campanha → mídia → conteúdo</b>. Clique para expandir.
+          </p>
+          <SourcesTree nodes={otherSources} />
+        </CardContent>
+      </Card>
     </>
   )
 }

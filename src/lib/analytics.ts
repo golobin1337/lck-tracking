@@ -414,6 +414,157 @@ export async function getSalesGeoBreakdown(
   }
 }
 
+// ── Árvore de "Outras fontes" (tráfego sem id de anúncio da Meta) ──
+// Hierarquia: source → campaign → medium → content, com PageViews, Checkouts,
+// Vendas e Faturamento. Só considera linhas cujos utm_* NÃO têm id de anúncio.
+export type SourceNode = {
+  key: string
+  label: string
+  pageviews: number
+  checkouts: number
+  vendas: number
+  faturamento: number
+  children: SourceNode[]
+}
+
+type Acc = {
+  pageviews: number
+  checkouts: number
+  vendas: number
+  faturamento: number
+  children: Map<string, Acc>
+  label: string
+}
+
+function newAcc(label: string): Acc {
+  return { pageviews: 0, checkouts: 0, vendas: 0, faturamento: 0, children: new Map(), label }
+}
+
+function hasAdId(r: {
+  utm_content?: string | null
+  utm_campaign?: string | null
+  utm_medium?: string | null
+}): boolean {
+  return !!(
+    extractMetaId(r.utm_content) ||
+    extractMetaId(r.utm_campaign) ||
+    extractMetaId(r.utm_medium)
+  )
+}
+
+async function fetchAllRows(
+  build: (
+    fromIdx: number,
+    toIdx: number
+  ) => PromiseLike<{ data: unknown[] | null }>
+): Promise<Record<string, unknown>[]> {
+  const PAGE = 1000
+  let fromIdx = 0
+  const out: Record<string, unknown>[] = []
+  for (;;) {
+    const { data } = await build(fromIdx, fromIdx + PAGE - 1)
+    const rows = (data ?? []) as Record<string, unknown>[]
+    out.push(...rows)
+    if (rows.length < PAGE) break
+    fromIdx += PAGE
+  }
+  return out
+}
+
+export async function getOtherSourcesTree(
+  supabase: SupabaseClient,
+  range?: DateRange,
+  offerId?: string | null
+): Promise<SourceNode[]> {
+  const [events, purchases] = await Promise.all([
+    fetchAllRows((f, t) =>
+      inRange(
+        supabase
+          .from('events_log')
+          .select('event_name, utm_source, utm_medium, utm_campaign, utm_content'),
+        range,
+        offerId
+      )
+        .in('event_name', ['PageView', 'InitiateCheckout'])
+        .range(f, t)
+    ),
+    fetchAllRows((f, t) =>
+      inRange(
+        supabase
+          .from('purchases')
+          .select('valor, utm_source, utm_medium, utm_campaign, utm_content')
+          .eq('status', 'paid'),
+        range,
+        offerId
+      ).range(f, t)
+    ),
+  ])
+
+  const roots = new Map<string, Acc>()
+
+  // Caminho source → campaign → medium → content, com rótulos amigáveis.
+  function path(r: Record<string, unknown>): Acc[] {
+    const source = (r.utm_source as string)?.trim() || 'Direto'
+    const campaign = (r.utm_campaign as string)?.trim() || '(sem campanha)'
+    const medium = (r.utm_medium as string)?.trim() || '(sem mídia)'
+    const content = (r.utm_content as string)?.trim() || '(sem conteúdo)'
+    const levels = [source, campaign, medium, content]
+    const nodes: Acc[] = []
+    let map = roots
+    for (const lvl of levels) {
+      let node = map.get(lvl)
+      if (!node) {
+        node = newAcc(lvl)
+        map.set(lvl, node)
+      }
+      nodes.push(node)
+      map = node.children
+    }
+    return nodes
+  }
+
+  for (const e of events) {
+    if (hasAdId(e)) continue
+    const nodes = path(e)
+    const isCheckout = e.event_name === 'InitiateCheckout'
+    for (const n of nodes) {
+      if (isCheckout) n.checkouts += 1
+      else n.pageviews += 1
+    }
+  }
+  for (const p of purchases) {
+    if (hasAdId(p)) continue
+    const nodes = path(p)
+    const val = Number(p.valor) || 0
+    for (const n of nodes) {
+      n.vendas += 1
+      n.faturamento += val
+    }
+  }
+
+  // Converte Map→árvore, ordenando por faturamento e depois vendas/pageviews.
+  function toNodes(map: Map<string, Acc>, prefix: string): SourceNode[] {
+    return Array.from(map.entries())
+      .map(([key, a]) => ({
+        key: `${prefix}/${key}`,
+        label: a.label,
+        pageviews: a.pageviews,
+        checkouts: a.checkouts,
+        vendas: a.vendas,
+        faturamento: a.faturamento,
+        children: toNodes(a.children, `${prefix}/${key}`),
+      }))
+      .sort(
+        (x, y) =>
+          y.faturamento - x.faturamento ||
+          y.vendas - x.vendas ||
+          y.pageviews - x.pageviews
+      )
+  }
+
+  return toNodes(roots, 'src')
+}
+
 export type PaymentSlice = {
   key: string
   label: string
