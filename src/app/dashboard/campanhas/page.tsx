@@ -199,6 +199,9 @@ export default async function CampanhasPage(props: {
   }
 
   let flatRows: FlatCampaign[]
+  // Campanhas selecionadas que não têm anúncios com entrega no período (o Meta
+  // só retorna linhas de anúncios que gastaram) — para avisar no drill-down.
+  const campsWithData = new Set<string>()
 
   // Mapa entity_id → accountId (DB id) para o toggle saber qual token usar.
   const entityAccount = new Map<string, string>()
@@ -243,6 +246,7 @@ export default async function CampanhasPage(props: {
     // Drill-down: em CJs/ADs de 1 campanha, mostra só os filhos da campanha selecionada.
     if ((level === 'adset' || level === 'ad') && campList.length) {
       allRows = allRows.filter((r) => campList.includes(r.campaign_id))
+      for (const r of allRows) campsWithData.add(r.campaign_id)
     }
     const groups = new Map<
       string,
@@ -311,6 +315,13 @@ export default async function CampanhasPage(props: {
   }
   const campName =
     campList.map((id) => campNameById.get(id) ?? id).join(', ') || null
+  // Selecionadas sem anúncios no período (sem entrega) — aviso no drill-down.
+  const campsMissing =
+    level === 'adset' || level === 'ad'
+      ? campList
+          .filter((id) => !campsWithData.has(id))
+          .map((id) => campNameById.get(id) ?? id)
+      : []
 
   const q = (sp.q ?? '').trim().toLowerCase()
   if (q) flatRows = flatRows.filter((r) => r.name.toLowerCase().includes(q))
@@ -368,7 +379,14 @@ export default async function CampanhasPage(props: {
           const isDrill = l.value === 'adset' || l.value === 'ad'
           // Abas de drill mostram "Conjuntos"/"Anúncios" até selecionar uma
           // campanha; aí viram "CJs/ADs de 1 campanha" (igual UTMify).
-          const shownLabel = isDrill && camp ? l.tabLabel : l.label
+          const shownLabel =
+            isDrill && campList.length > 0
+              ? `${l.value === 'adset' ? 'CJs' : 'ADs'} de ${
+                  campList.length === 1
+                    ? '1 campanha'
+                    : `${campList.length} campanhas`
+                }`
+              : l.label
           return (
             <Link
               key={l.value}
@@ -411,6 +429,14 @@ export default async function CampanhasPage(props: {
           >
             ← voltar às campanhas
           </Link>
+          {campsMissing.length > 0 && (
+            <p className="w-full text-xs text-amber">
+              Sem entrega no período (o Meta não retorna anúncios de campanhas
+              que não gastaram):{' '}
+              <span className="font-medium">{campsMissing.join(', ')}</span>.
+              Tente um período maior.
+            </p>
+          )}
         </div>
       )}
 
