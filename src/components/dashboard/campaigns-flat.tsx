@@ -257,9 +257,16 @@ export function CampaignsFlat({
     )
   }
 
-  // Ordena por nº de vendas (desc), desempatando por gastos (desc) — igual UTMify.
+  // Ordena como a UTMify: lucrativas (lucro > 0) primeiro, depois neutras, por
+  // último as negativas (prejuízo). Dentro de cada grupo: mais vendas, depois
+  // maior gasto.
+  const rankLucro = (c: FlatCampaign) => {
+    const lucro = c.revenue - c.spend
+    return lucro > 0 ? 0 : lucro < 0 ? 2 : 1
+  }
   const sorted = [...rows].sort(
-    (a, b) => b.sales - a.sales || b.spend - a.spend
+    (a, b) =>
+      rankLucro(a) - rankLucro(b) || b.sales - a.sales || b.spend - a.spend
   )
 
   const t = sorted.reduce(
