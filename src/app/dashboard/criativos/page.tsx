@@ -14,7 +14,13 @@ import {
 import { PageHeader } from '@/components/dashboard/page-header'
 import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
-import { formatCurrency, formatNumber, cn } from '@/lib/utils'
+import {
+  formatCurrency,
+  formatNumber,
+  formatDecimal,
+  formatPercent,
+  cn,
+} from '@/lib/utils'
 
 type SP = { account?: string; preset?: string; refresh?: string }
 
@@ -481,7 +487,7 @@ export default async function CriativosPage(props: {
                               : 'text-destructive'
                         )}
                       >
-                        {roi !== null ? `${roi.toFixed(2)}x` : '—'}
+                        {roi !== null ? `${formatDecimal(roi)}x` : '—'}
                       </p>
                     </div>
                   </div>
@@ -492,7 +498,7 @@ export default async function CriativosPage(props: {
                         <span>Retenção de vídeo</span>
                         {c.avgTime > 0 && (
                           <span className="tabular">
-                            média {c.avgTime.toFixed(1)}s
+                            média {formatDecimal(c.avgTime, 1)}s
                           </span>
                         )}
                       </div>
@@ -526,13 +532,13 @@ export default async function CriativosPage(props: {
                         {hook !== null && (
                           <span className="text-muted-foreground">
                             Hook{' '}
-                            <b className="text-foreground">{hook.toFixed(1)}%</b>
+                            <b className="text-foreground">{formatPercent(hook, 1)}</b>
                           </span>
                         )}
                         {hold !== null && (
                           <span className="text-muted-foreground">
                             Hold{' '}
-                            <b className="text-foreground">{hold.toFixed(1)}%</b>
+                            <b className="text-foreground">{formatPercent(hold, 1)}</b>
                           </span>
                         )}
                         {drop && (

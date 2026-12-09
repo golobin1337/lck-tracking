@@ -2,7 +2,7 @@
 
 import { useRouter } from 'next/navigation'
 import { ArrowUpRight } from 'lucide-react'
-import { formatCurrency, formatNumber, cn } from '@/lib/utils'
+import { formatCurrency, formatNumber, formatDecimal, cn } from '@/lib/utils'
 
 export type OfferCardData = {
   id: string
@@ -141,7 +141,7 @@ export function OfferCards({ cards }: { cards: OfferCardData[] }) {
                       : 'text-muted-foreground'
                 )}
               >
-                {card.roi !== null ? `${card.roi.toFixed(2)}x` : '—'}
+                {card.roi !== null ? `${formatDecimal(card.roi)}x` : '—'}
               </p>
             </div>
           </div>

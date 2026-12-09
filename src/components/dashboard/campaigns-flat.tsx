@@ -4,7 +4,13 @@ import { useState, useTransition } from 'react'
 import Link from 'next/link'
 import { useRouter, usePathname, useSearchParams } from 'next/navigation'
 import { Info, Pencil, Check, X, LoaderCircle } from 'lucide-react'
-import { formatCurrency, formatNumber, cn } from '@/lib/utils'
+import {
+  formatCurrency,
+  formatNumber,
+  formatDecimal,
+  formatPercent,
+  cn,
+} from '@/lib/utils'
 import {
   toggleAdStatus,
   setCampaignBudget,
@@ -446,7 +452,7 @@ export function CampaignsFlat({
                           : 'bg-destructive/20 text-destructive'
                     )}
                   >
-                    {ro !== null ? ro.toFixed(2) : '—'}
+                    {ro !== null ? formatDecimal(ro) : '—'}
                   </td>
                   <td className="px-4 py-4 text-right">
                     {ca !== null ? <Money v={ca} /> : '—'}
@@ -464,19 +470,19 @@ export function CampaignsFlat({
                     {cc !== null ? <Money v={cc} /> : '—'}
                   </td>
                   <td className="tabular px-4 py-4 text-right text-muted-foreground">
-                    {ct !== null ? `${ct.toFixed(2)}%` : '—'}
+                    {ct !== null ? formatPercent(ct) : '—'}
                   </td>
                   <td className="px-4 py-4 text-right text-muted-foreground">
                     {cm !== null ? <Money v={cm} /> : '—'}
                   </td>
                   <td className="tabular px-4 py-4 text-right text-muted-foreground">
-                    {hk !== null ? `${hk.toFixed(2)}%` : 'N/A'}
+                    {hk !== null ? formatPercent(hk) : 'N/A'}
                   </td>
                   <td className="tabular px-4 py-4 text-right text-muted-foreground">
-                    {hr !== null ? `${hr.toFixed(2)}%` : 'N/A'}
+                    {hr !== null ? formatPercent(hr) : 'N/A'}
                   </td>
                   <td className="tabular px-4 py-4 text-right text-muted-foreground">
-                    {fr !== null ? fr.toFixed(2) : '—'}
+                    {fr !== null ? formatDecimal(fr) : '—'}
                   </td>
                 </tr>
               )
@@ -512,7 +518,7 @@ export function CampaignsFlat({
                         : 'text-destructive'
                     )}
                   >
-                    {roas(t.revenue, t.spend)!.toFixed(2)}
+                    {formatDecimal(roas(t.revenue, t.spend)!)}
                   </span>
                 ) : (
                   '—'
@@ -545,7 +551,7 @@ export function CampaignsFlat({
               </td>
               <td className="tabular px-4 py-4 text-right">
                 {ctr(t.clicks, t.impressions) !== null
-                  ? `${ctr(t.clicks, t.impressions)!.toFixed(2)}%`
+                  ? formatPercent(ctr(t.clicks, t.impressions)!)
                   : '—'}
               </td>
               <td className="px-4 py-4 text-right">
@@ -557,17 +563,17 @@ export function CampaignsFlat({
               </td>
               <td className="tabular px-4 py-4 text-right">
                 {hook(t.video_views_3s, t.impressions) !== null
-                  ? `${hook(t.video_views_3s, t.impressions)!.toFixed(2)}%`
+                  ? formatPercent(hook(t.video_views_3s, t.impressions)!)
                   : 'N/A'}
               </td>
               <td className="tabular px-4 py-4 text-right">
                 {holdRate(t.video_p100, t.impressions) !== null
-                  ? `${holdRate(t.video_p100, t.impressions)!.toFixed(2)}%`
+                  ? formatPercent(holdRate(t.video_p100, t.impressions)!)
                   : 'N/A'}
               </td>
               <td className="tabular px-4 py-4 text-right">
                 {freq(t.impressions, t.reach) !== null
-                  ? freq(t.impressions, t.reach)!.toFixed(2)
+                  ? formatDecimal(freq(t.impressions, t.reach)!)
                   : '—'}
               </td>
             </tr>

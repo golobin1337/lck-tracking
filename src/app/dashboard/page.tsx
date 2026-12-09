@@ -46,7 +46,13 @@ import {
   CardTitle,
   CardDescription,
 } from '@/components/ui/card'
-import { formatCurrency, formatNumber, cn } from '@/lib/utils'
+import {
+  formatCurrency,
+  formatNumber,
+  formatDecimal,
+  formatPercent,
+  cn,
+} from '@/lib/utils'
 
 async function getMetaData(
   range: DateRange,
@@ -275,7 +281,7 @@ export default async function DashboardPage(props: {
           />
           <MiniCard
             label="ROI"
-            value={roi !== null ? roi.toFixed(2) : '—'}
+            value={roi !== null ? formatDecimal(roi) : '—'}
             accent={roi !== null ? (roi >= 1 ? 'text-success' : 'text-destructive') : undefined}
           />
         </div>
@@ -336,7 +342,7 @@ export default async function DashboardPage(props: {
         />
         <MiniCard
           label="Reembolso"
-          value={`${refundPct.toFixed(1)}%`}
+          value={formatPercent(refundPct, 1)}
           accent={refundPct > 0 ? 'text-destructive' : undefined}
           hint={formatCurrency(revenue.refundedAmount)}
         />
@@ -348,7 +354,7 @@ export default async function DashboardPage(props: {
         />
         <MiniCard
           label="ROAS"
-          value={roi !== null ? roi.toFixed(2) : '—'}
+          value={roi !== null ? formatDecimal(roi) : '—'}
           accent={roi !== null ? (roi >= 1 ? 'text-success' : 'text-destructive') : undefined}
           hint="retorno sobre o investimento"
         />

@@ -9,6 +9,7 @@ import {
   ResponsiveContainer,
 } from 'recharts'
 import type { HourBucket } from '@/lib/analytics'
+import { formatPercent } from '@/lib/utils'
 
 export function SalesByHour({ data }: { data: HourBucket[] }) {
   const total = data.reduce((s, d) => s + d.count, 0)
@@ -40,7 +41,7 @@ export function SalesByHour({ data }: { data: HourBucket[] }) {
               position="top"
               formatter={(v) => {
                 const n = Number(v)
-                return n > 0 ? `${n.toFixed(1)}%` : ''
+                return n > 0 ? formatPercent(n, 1) : ''
               }}
               style={{ fontSize: 10, fill: 'hsl(var(--muted-foreground))' }}
             />

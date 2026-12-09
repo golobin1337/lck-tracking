@@ -5,7 +5,7 @@ import { getAdSpendTotal } from '@/lib/meta-ads'
 import { getOwnerUserId } from '@/lib/owner'
 import { PageHeader } from '@/components/dashboard/page-header'
 import { Card, CardContent } from '@/components/ui/card'
-import { formatCurrency, cn } from '@/lib/utils'
+import { formatCurrency, formatDecimal, formatPercent, cn } from '@/lib/utils'
 import { resolveRange } from '@/lib/date-range'
 import { OverviewFilter } from '@/components/dashboard/overview-filter'
 import { OfferCards, type OfferCardData } from './offer-cards'
@@ -209,7 +209,7 @@ export default async function OfertasPage(props: {
                   : ''
               )}
             >
-              {totalRoi !== null ? `${totalRoi.toFixed(2)}x` : '—'}
+              {totalRoi !== null ? `${formatDecimal(totalRoi)}x` : '—'}
             </p>
             <p className="mt-0.5 text-[11px] text-muted-foreground">
               {totalVendas} venda(s)
@@ -237,7 +237,7 @@ export default async function OfertasPage(props: {
                 </span>
               </p>
               <span className="tabular text-sm font-semibold text-success">
-                {posPct.toFixed(1)}%
+                {formatPercent(posPct, 1)}
               </span>
             </div>
             <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-secondary">
@@ -263,7 +263,7 @@ export default async function OfertasPage(props: {
                 </span>
               </p>
               <span className="tabular text-sm font-semibold text-destructive">
-                {negPct.toFixed(1)}%
+                {formatPercent(negPct, 1)}
               </span>
             </div>
             <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-secondary">

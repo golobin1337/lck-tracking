@@ -1,4 +1,4 @@
-import { formatNumber } from '@/lib/utils'
+import { formatNumber, formatPercent } from '@/lib/utils'
 import type { FunnelStage } from '@/lib/analytics'
 
 // Funil horizontal com formato suave e gradiente (estilo Meta Ads).
@@ -87,7 +87,7 @@ export function FunnelChart({ stages }: { stages: FunnelStage[] }) {
               }`}
             >
               <span className="tabular text-sm font-bold text-white [text-shadow:0_1px_4px_rgb(0_0_0/0.55)]">
-                {pctOf(s.value).toFixed(1)}%
+                {formatPercent(pctOf(s.value), 1)}
               </span>
             </div>
           ))}

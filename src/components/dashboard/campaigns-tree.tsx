@@ -3,13 +3,13 @@
 import * as React from 'react'
 import { ChevronRight } from 'lucide-react'
 import type { CampaignNode } from '@/lib/meta-ads'
-import { formatCurrency, formatNumber, cn } from '@/lib/utils'
+import { formatCurrency, formatNumber, formatDecimal, cn } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
 
 function roasBadge(roas: number | null) {
   if (roas === null) return <span className="text-muted-foreground">—</span>
   const variant = roas >= 2 ? 'success' : roas >= 1 ? 'warning' : 'destructive'
-  return <Badge variant={variant}>{roas.toFixed(2)}x</Badge>
+  return <Badge variant={variant}>{formatDecimal(roas)}x</Badge>
 }
 
 export function CampaignsTree({ campaigns }: { campaigns: CampaignNode[] }) {

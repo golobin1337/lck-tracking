@@ -9,6 +9,7 @@ import {
   ResponsiveContainer,
 } from 'recharts'
 import type { WeekdayBucket } from '@/lib/analytics'
+import { formatPercent } from '@/lib/utils'
 
 export function WeekdayChart({ data }: { data: WeekdayBucket[] }) {
   const total = data.reduce((s, d) => s + d.count, 0)
@@ -40,7 +41,7 @@ export function WeekdayChart({ data }: { data: WeekdayBucket[] }) {
               position="top"
               formatter={(v) => {
                 const n = Number(v)
-                return n > 0 ? `${n.toFixed(1)}%` : ''
+                return n > 0 ? formatPercent(n, 1) : ''
               }}
               style={{ fontSize: 10, fill: 'hsl(var(--muted-foreground))' }}
             />

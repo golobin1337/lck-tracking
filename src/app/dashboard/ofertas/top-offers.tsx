@@ -9,7 +9,7 @@ import {
   SlidersHorizontal,
   Gauge,
 } from 'lucide-react'
-import { formatCurrency, cn } from '@/lib/utils'
+import { formatCurrency, formatDecimal, formatPercent, cn } from '@/lib/utils'
 import type { OfferCardData } from './offer-cards'
 
 const RANKS = [
@@ -142,7 +142,7 @@ export function TopOffers({ cards }: { cards: OfferCardData[] }) {
                 />
                 <Metric
                   label="ROAS"
-                  value={card.roi !== null ? `${card.roi.toFixed(2)}x` : '—'}
+                  value={card.roi !== null ? `${formatDecimal(card.roi)}x` : '—'}
                   color={
                     card.roi !== null
                       ? card.roi >= 1
@@ -153,7 +153,7 @@ export function TopOffers({ cards }: { cards: OfferCardData[] }) {
                 />
                 <Metric
                   label="Margem"
-                  value={margem !== null ? `${margem.toFixed(1)}%` : '—'}
+                  value={margem !== null ? formatPercent(margem, 1) : '—'}
                   color={
                     margem !== null
                       ? margem >= 0

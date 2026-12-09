@@ -1,4 +1,5 @@
 import type { ApprovalRate } from '@/lib/analytics'
+import { formatPercent } from '@/lib/utils'
 
 function Ring({ pct, color }: { pct: number | null; color: string }) {
   const r = 9
@@ -45,7 +46,7 @@ export function ApprovalRates({ data }: { data: ApprovalRate[] }) {
               {d.rate === null ? (
                 <span className="text-muted-foreground">N/A</span>
               ) : (
-                `${(d.rate * 100).toFixed(1)}%`
+                formatPercent(d.rate * 100, 1)
               )}
             </span>
           </div>

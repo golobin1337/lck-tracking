@@ -1,5 +1,5 @@
 import type { DimensionSlice } from '@/lib/analytics'
-import { formatNumber } from '@/lib/utils'
+import { formatNumber, formatPercent } from '@/lib/utils'
 
 function Ring({ pct, color }: { pct: number; color: string }) {
   const r = 9
@@ -46,7 +46,7 @@ export function BreakdownList({ data }: { data: DimensionSlice[] }) {
             </span>
             <Ring pct={d.pct} color={color} />
             <span className="tabular w-12 text-right text-xs text-muted-foreground">
-              {(d.pct * 100).toFixed(1)}%
+              {formatPercent(d.pct * 100, 1)}
             </span>
           </div>
         </div>
