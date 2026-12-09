@@ -29,8 +29,16 @@ To learn more about Next.js, take a look at the following resources:
 
 You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
 
-## Deploy on Vercel
+## Deploy (Cloudflare Workers)
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+Este projeto roda na **Cloudflare Workers** via [OpenNext](https://opennext.js.org/cloudflare).
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- Build local do Worker: `npm run cf-build`
+- Preview local (workerd): `npm run preview`
+- Deploy manual: `npm run deploy`
+
+O deploy de produção é automático: o **Cloudflare Workers Builds** está conectado
+ao GitHub (branch `main`), rodando `npm run cf-build` e `npx wrangler deploy`.
+Config em `open-next.config.ts` e `wrangler.jsonc`. Variáveis `NEXT_PUBLIC_*` ficam
+nas **variáveis de build**; secrets (`SUPABASE_SERVICE_ROLE_KEY`, `ENCRYPTION_KEY`)
+nos **secrets de runtime** do Worker. Ver `CLAUDE.md` para detalhes.

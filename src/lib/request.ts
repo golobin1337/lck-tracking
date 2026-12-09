@@ -21,7 +21,7 @@ export function getUserAgent(headers: Headers): string | null {
 // Geo a partir dos headers do proxy (sem chamada externa, sem custo).
 // Cloudflare: `cf-ipcountry` sempre; cidade/região exigem o managed transform
 // "Add visitor location headers" ligado (headers `cf-ipcity`/`cf-region*`).
-// Mantém fallback pros headers `x-vercel-ip-*` durante a transição.
+// Mantém um fallback pros headers `x-vercel-ip-*` por robustez (caso rode noutro host).
 export function geoFromHeaders(headers: Headers): Geo {
   // Cloudflare primeiro.
   const cfCountry = headers.get('cf-ipcountry')

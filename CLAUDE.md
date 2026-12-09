@@ -13,15 +13,30 @@ exibe tudo num painel autenticado (visão geral, eventos, faturamento, campanhas
 
 - **Next.js 16** (App Router, Turbopack por padrão) + React 19.2 + TypeScript
 - **Supabase** (Postgres + Auth) — RLS em todas as tabelas
-- **Tailwind CSS 4**
-- Deploy na **Vercel**, código no **GitHub**
+- **Tailwind CSS 4** (via `@tailwindcss/postcss`, `postcss.config.mjs`)
+- Deploy na **Cloudflare Workers** (via OpenNext), código no **GitHub**
 
 ### Mudanças importantes do Next.js 16 (ler antes de codar)
 - APIs de request são **assíncronas**: `await cookies()`, `await headers()`,
   `await params`, `await searchParams`. Sincrono foi removido.
 - `middleware.ts` → **`proxy.ts`** (runtime nodejs, sem edge). Função exportada: `proxy`.
-- Turbopack é padrão; scripts não precisam de `--turbopack`.
+- `dev` usa Turbopack; o **build de deploy usa webpack** (`next build --webpack`),
+  porque o Turbopack não exporta o middleware de forma compatível com o standalone
+  que o OpenNext precisa.
 - Docs locais da versão instalada: `node_modules/next/dist/docs/`.
+
+### Deploy (Cloudflare Workers + OpenNext)
+- Adaptador: `@opennextjs/cloudflare`. Config em `open-next.config.ts` e `wrangler.jsonc`
+  (`nodejs_compat` + `global_fetch_strictly_public`, `output: 'standalone'`).
+- Scripts: `npm run cf-build` (build), `npm run preview` (local workerd), `npm run deploy`.
+- CI: **Cloudflare Workers Builds** conectado ao GitHub (branch `main`).
+  Build command `npm run cf-build`, deploy `npx wrangler deploy`.
+- **Env vars**: `NEXT_PUBLIC_*` são "assadas" no build → vão nas **variáveis de BUILD**
+  do Workers Builds (não runtime). `SUPABASE_SERVICE_ROLE_KEY` e `ENCRYPTION_KEY` vão nos
+  **secrets de runtime** do Worker. Ao mudar build vars, **limpar o cache de build**.
+- Geo: headers `cf-ipcountry`/`cf-ipcity`/`cf-region*` (managed transform "Add visitor
+  location headers" ligado). IP real via `CF-Connecting-IP`. Ver `src/lib/request.ts`.
+- Domínio `www.lcktracking.online` servido pelo Worker; apex redireciona pro www.
 
 ## Design system
 
