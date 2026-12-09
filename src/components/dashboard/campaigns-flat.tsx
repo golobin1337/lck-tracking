@@ -230,21 +230,27 @@ export function CampaignsFlat({
   rows,
   nameLabel = 'Campanha',
   selectable = false,
-  selectedId = null,
+  selectedIds = [],
 }: {
   rows: FlatCampaign[]
   nameLabel?: string
   selectable?: boolean
-  selectedId?: string | null
+  selectedIds?: string[]
 }) {
   const pathname = usePathname()
   const searchParams = useSearchParams()
 
-  // Link de seleção da campanha (drill-down CJs/ADs). Clicar de novo desmarca.
+  const isSelected = (id: string) => selectedIds.includes(id)
+
+  // Link de seleção da campanha (drill-down CJs/ADs). Multi-seleção: clicar
+  // adiciona/remove da lista (separada por vírgula no param `camp`).
   function selectHref(id: string) {
     const params = new URLSearchParams(searchParams?.toString() ?? '')
-    if (selectedId === id) params.delete('camp')
-    else params.set('camp', id)
+    const next = selectedIds.includes(id)
+      ? selectedIds.filter((x) => x !== id)
+      : [...selectedIds, id]
+    if (next.length) params.set('camp', next.join(','))
+    else params.delete('camp')
     params.set('level', 'campaign')
     return `${pathname}?${params.toString()}`
   }
@@ -373,7 +379,7 @@ export function CampaignsFlat({
                   key={r.id}
                   className={cn(
                     'border-b border-border/40 transition-colors last:border-0 hover:bg-secondary/30',
-                    selectable && selectedId === r.id && 'bg-primary/10'
+                    selectable && isSelected(r.id) && 'bg-primary/10'
                   )}
                 >
                   {selectable && (
@@ -382,20 +388,18 @@ export function CampaignsFlat({
                         href={selectHref(r.id)}
                         scroll={false}
                         title={
-                          selectedId === r.id
+                          isSelected(r.id)
                             ? 'Desmarcar campanha'
-                            : 'Selecionar p/ ver conjuntos e anúncios'
+                            : 'Selecionar p/ ver conjuntos e anúncios (pode marcar várias)'
                         }
                         className={cn(
-                          'flex size-4 items-center justify-center rounded-full border transition-colors',
-                          selectedId === r.id
+                          'flex size-4 items-center justify-center rounded border transition-colors',
+                          isSelected(r.id)
                             ? 'border-primary bg-primary'
                             : 'border-muted-foreground/40 hover:border-primary'
                         )}
                       >
-                        {selectedId === r.id && (
-                          <span className="size-1.5 rounded-full bg-white" />
-                        )}
+                        {isSelected(r.id) && <Check className="size-3 text-white" />}
                       </Link>
                     </td>
                   )}

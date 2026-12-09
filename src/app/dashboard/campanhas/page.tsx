@@ -120,8 +120,10 @@ export default async function CampanhasPage(props: {
   const levelCfg =
     LEVELS.find((l) => l.value === sp.level) ?? LEVELS[0]
   const level = levelCfg.value
-  // Campanha selecionada para o drill-down (abas CJs/ADs de 1 campanha).
-  const camp = sp.camp && sp.camp !== '' ? sp.camp : null
+  // Campanhas selecionadas para o drill-down (abas CJs/ADs). Multi-seleção:
+  // `camp` é uma lista separada por vírgula.
+  const campList = sp.camp ? sp.camp.split(',').filter(Boolean) : []
+  const camp = campList[0] ?? null
 
   // Estado vazio: nenhuma conta configurada.
   if (accounts.length === 0) {
@@ -239,8 +241,8 @@ export default async function CampanhasPage(props: {
   } else {
     let allRows: AdInsightRow[] = results.flatMap((r) => r.rows)
     // Drill-down: em CJs/ADs de 1 campanha, mostra só os filhos da campanha selecionada.
-    if ((level === 'adset' || level === 'ad') && camp) {
-      allRows = allRows.filter((r) => r.campaign_id === camp)
+    if ((level === 'adset' || level === 'ad') && campList.length) {
+      allRows = allRows.filter((r) => campList.includes(r.campaign_id))
     }
     const groups = new Map<
       string,
@@ -298,16 +300,17 @@ export default async function CampanhasPage(props: {
       }
     })
   }
-  // Nome da campanha selecionada (para o cabeçalho das abas de drill-down).
-  let campName: string | null = null
-  if (camp) {
+  // Nomes das campanhas selecionadas (para o cabeçalho das abas de drill-down).
+  const campNameById = new Map<string, string>()
+  if (campList.length) {
     for (const r of results.flatMap((x) => x.rows)) {
-      if (r.campaign_id === camp) {
-        campName = r.campaign_name
-        break
+      if (campList.includes(r.campaign_id) && !campNameById.has(r.campaign_id)) {
+        campNameById.set(r.campaign_id, r.campaign_name)
       }
     }
   }
+  const campName =
+    campList.map((id) => campNameById.get(id) ?? id).join(', ') || null
 
   const q = (sp.q ?? '').trim().toLowerCase()
   if (q) flatRows = flatRows.filter((r) => r.name.toLowerCase().includes(q))
@@ -321,7 +324,8 @@ export default async function CampanhasPage(props: {
     params.set('preset', patch.preset ?? preset)
     params.set('level', patch.level ?? level)
     // camp: '' no patch limpa a seleção; undefined mantém a atual.
-    const nextCamp = patch.camp !== undefined ? patch.camp : camp
+    const nextCamp =
+      patch.camp !== undefined ? patch.camp : campList.join(',')
     if (nextCamp) params.set('camp', nextCamp)
     if (sp.q) params.set('q', sp.q)
     if (patch.refresh) params.set('refresh', '1')
@@ -377,9 +381,10 @@ export default async function CampanhasPage(props: {
             >
               <Icon className="size-4" />
               {shownLabel}
-              {l.value === 'campaign' && camp && (
+              {l.value === 'campaign' && campList.length > 0 && (
                 <span className="ml-1 inline-flex items-center gap-1 rounded-md bg-primary/20 px-1.5 py-0.5 text-[11px] text-primary">
-                  1 item
+                  {campList.length}{' '}
+                  {campList.length === 1 ? 'item' : 'itens'}
                 </span>
               )}
             </Link>
@@ -388,10 +393,14 @@ export default async function CampanhasPage(props: {
       </div>
 
       {/* Banner da campanha selecionada no drill-down */}
-      {(level === 'adset' || level === 'ad') && camp && (
+      {(level === 'adset' || level === 'ad') && campList.length > 0 && (
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-primary/30 bg-primary/5 px-4 py-2.5 text-sm">
           <span>
-            {level === 'adset' ? 'Conjuntos' : 'Anúncios'} da campanha:{' '}
+            {level === 'adset' ? 'Conjuntos' : 'Anúncios'} de{' '}
+            {campList.length === 1
+              ? 'campanha'
+              : `${campList.length} campanhas`}
+            :{' '}
             <span className="font-medium text-foreground">
               {campName ?? camp}
             </span>
@@ -490,7 +499,7 @@ export default async function CampanhasPage(props: {
           rows={flatRows}
           nameLabel={levelCfg.label.slice(0, -1)}
           selectable={level === 'campaign'}
-          selectedId={camp}
+          selectedIds={campList}
         />
       </div>
 
