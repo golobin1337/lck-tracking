@@ -1,4 +1,5 @@
 import { GRAPH_API_VERSION } from '@/lib/meta'
+import { getDailyRateToBrl } from '@/lib/fx-daily'
 
 // ============================================================
 // Meta Ads — Insights API (campanha → conjunto → anúncio)
@@ -43,28 +44,11 @@ async function metaFetch(url: string): Promise<Response> {
 }
 
 // ---- Câmbio: converte o gasto de contas em moeda estrangeira para BRL ----
-// (ex.: contas em USD). Cotação cacheada por 1h via AwesomeAPI (BRL).
-const fxCache = new Map<string, { rate: number; fetchedAt: number }>()
+// (ex.: contas em USD). Usa a COTAÇÃO DO DIA persistida no banco (fx_rates),
+// via AwesomeAPI (comercial) → PTAX → fontes globais — igual à UTMify, em vez
+// de um valor fixo. Ver src/lib/fx-daily.ts.
 async function fxToBrl(currency?: string): Promise<number> {
-  const cur = (currency || 'BRL').toUpperCase()
-  if (cur === 'BRL') return 1
-  const now = Date.now()
-  const cached = fxCache.get(cur)
-  if (cached && now - cached.fetchedAt < 60 * 60_000) return cached.rate
-  try {
-    const r = await fetch(
-      `https://economia.awesomeapi.com.br/last/${cur}-BRL`
-    )
-    const b = await r.json().catch(() => null)
-    const rate = Number(b?.[`${cur}BRL`]?.bid)
-    if (rate && rate > 0) {
-      fxCache.set(cur, { rate, fetchedAt: now })
-      return rate
-    }
-  } catch {
-    /* usa fallback abaixo */
-  }
-  return cached?.rate ?? (cur === 'USD' ? 5.5 : 1)
+  return getDailyRateToBrl(currency)
 }
 
 export type AdInsightRow = {
