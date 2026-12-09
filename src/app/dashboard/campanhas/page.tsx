@@ -419,6 +419,9 @@ export default async function CampanhasPage(props: {
         <CardContent className="pt-5">
           <form className="flex flex-wrap items-end gap-3" method="get">
             <input type="hidden" name="level" value={level} />
+            {campList.length > 0 && (
+              <input type="hidden" name="camp" value={campList.join(',')} />
+            )}
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="q">{levelCfg.label.slice(0, -1)}</Label>
               <Input
