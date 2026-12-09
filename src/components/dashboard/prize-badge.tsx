@@ -26,15 +26,23 @@ function usePrizeProgress() {
     let active = true
     const load = async () => {
       const supabase = createClient()
-      const { data } = await supabase
-        .from('purchases')
-        .select('valor')
-        .eq('status', 'paid')
+      // Pagina de 1000 em 1000 (limite padrão do Supabase) para somar TODAS as
+      // compras pagas, não só as primeiras 1000.
+      const PAGE = 1000
+      let fromIdx = 0
+      let total = 0
+      for (;;) {
+        const { data, error } = await supabase
+          .from('purchases')
+          .select('valor')
+          .eq('status', 'paid')
+          .range(fromIdx, fromIdx + PAGE - 1)
+        if (error || !data || data.length === 0) break
+        for (const r of data) total += Number(r.valor) || 0
+        if (data.length < PAGE) break
+        fromIdx += PAGE
+      }
       if (!active) return
-      const total = (data ?? []).reduce(
-        (s, r) => s + (Number(r.valor) || 0),
-        0
-      )
       setRevenue(total)
     }
     load()
