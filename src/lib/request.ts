@@ -1,7 +1,10 @@
 import type { Geo } from '@/types/database'
 
-// IP real do cliente a partir dos headers de proxy (Vercel/edge).
+// IP real do cliente a partir dos headers de proxy (Cloudflare/Vercel/edge).
 export function getClientIp(headers: Headers): string | null {
+  // Cloudflare: IP real do visitante, sempre confiável quando atrás da CF.
+  const cf = headers.get('cf-connecting-ip')
+  if (cf) return cf.trim()
   const xff = headers.get('x-forwarded-for')
   if (xff) {
     // Primeiro IP da lista é o cliente original.
@@ -15,15 +18,30 @@ export function getUserAgent(headers: Headers): string | null {
   return headers.get('user-agent') || null
 }
 
-// Geo a partir dos headers da Vercel (sem chamada externa, sem custo).
-// Em produção na Vercel esses headers vêm preenchidos.
+// Geo a partir dos headers do proxy (sem chamada externa, sem custo).
+// Cloudflare: `cf-ipcountry` sempre; cidade/região exigem o managed transform
+// "Add visitor location headers" ligado (headers `cf-ipcity`/`cf-region*`).
+// Mantém fallback pros headers `x-vercel-ip-*` durante a transição.
 export function geoFromHeaders(headers: Headers): Geo {
+  // Cloudflare primeiro.
+  const cfCountry = headers.get('cf-ipcountry')
+  if (cfCountry && cfCountry !== 'XX' && cfCountry !== 'T1') {
+    const cityRaw = headers.get('cf-ipcity')
+    const region =
+      headers.get('cf-region-code') || headers.get('cf-region') || null
+    return {
+      country: cfCountry,
+      state: region,
+      city: cityRaw ? safeDecode(cityRaw) : null,
+    }
+  }
+  // Fallback Vercel.
   const country = headers.get('x-vercel-ip-country')
-  const region = headers.get('x-vercel-ip-country-region')
-  const cityRaw = headers.get('x-vercel-ip-city')
-  const city = cityRaw ? safeDecode(cityRaw) : null
-  if (country || region || city) {
-    return { country: country || null, state: region || null, city }
+  const vRegion = headers.get('x-vercel-ip-country-region')
+  const vCityRaw = headers.get('x-vercel-ip-city')
+  const vCity = vCityRaw ? safeDecode(vCityRaw) : null
+  if (country || vRegion || vCity) {
+    return { country: country || null, state: vRegion || null, city: vCity }
   }
   return null
 }

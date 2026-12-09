@@ -1,0 +1,17 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "lck-tracking",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-11-01",
+  // nodejs_compat: habilita APIs do Node (necessário pro Next em Workers).
+  // global_fetch_strictly_public: fetch p/ a própria origem passa pela rede
+  // pública (evita loop interno em chamadas same-origin, ex.: /t.js, /api/*).
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": {
+    "binding": "ASSETS",
+    "directory": ".open-next/assets"
+  },
+  "observability": {
+    "enabled": true
+  }
+}
