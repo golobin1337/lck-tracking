@@ -72,7 +72,7 @@ export type ParsedHotmart = {
   customer: { name?: string | null; email?: string | null; phone?: string | null }
   // trck vindo do checkout: convenção é pôr lck.id no sck.
   trck: string | null
-  // Data real da venda (ISO). Vem do approved_date (ou order_date) em epoch ms.
+  // Data real da venda (ISO). Vem do order_date (ou approved_date) em epoch ms.
   // Usada para datar a compra pela venda, não pela chegada do webhook.
   saleDate: string | null
 }
@@ -115,8 +115,10 @@ export function parseHotmart(payload: HotmartPayload): ParsedHotmart | null {
   const origin = purchase?.origin ?? {}
   const trck = (origin.sck || origin.src || origin.xcod || '').trim() || null
 
-  // Data real da venda: approved_date (pago) com fallback para order_date.
-  const saleEpoch = purchase?.approved_date ?? purchase?.order_date ?? null
+  // Data real da venda: order_date (data do PEDIDO) — é como o Hotmart e a
+  // UTMify contam a venda (um pedido feito no dia X e aprovado no dia X+1 conta
+  // em X). Fallback para approved_date se não houver order_date.
+  const saleEpoch = purchase?.order_date ?? purchase?.approved_date ?? null
   const saleDate =
     typeof saleEpoch === 'number' && saleEpoch > 0
       ? new Date(saleEpoch).toISOString()
