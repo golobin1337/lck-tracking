@@ -5,7 +5,7 @@ import { getCurrentOfferId } from '@/lib/offers'
 import { getActiveAdAccounts } from '@/lib/destinations'
 import { getRevenueByMetaId } from '@/lib/analytics'
 import {
-  fetchAdInsights,
+  fetchAdInsightsRange,
   fetchAdCreatives,
   getCampaignMeta,
   type AdInsightRow,
@@ -195,15 +195,22 @@ export default async function CriativosPage(props: {
   const toQuery =
     selected === 'all' ? accounts : accounts.filter((a) => a.id === selected)
   const range = presetRange(preset)
+  // Datas YYYY-MM-DD no fuso de São Paulo (UTC-3) para alinhar o gasto do Meta
+  // ao dia de SP (date_preset segue o fuso DA CONTA, que pode diferir).
+  const spDate = (iso: string) =>
+    new Date(new Date(iso).getTime() - BRT * 60000).toISOString().slice(0, 10)
+  const since = spDate(range.from)
+  const until = spDate(range.to)
 
   const [revById, results, campMeta, ...creativeMaps] =
     await Promise.all([
       getRevenueByMetaId(supabase, 'utm_content', offerId, range),
       Promise.all(
         toQuery.map((acc) =>
-          fetchAdInsights(
+          fetchAdInsightsRange(
             { id: acc.id, ad_account_id: acc.ad_account_id, token: acc.token },
-            preset,
+            since,
+            until,
             force
           )
         )

@@ -12,7 +12,7 @@ import { getActiveAdAccounts } from '@/lib/destinations'
 import { getRevenueByMetaId, getOtherSourcesTree } from '@/lib/analytics'
 import { SourcesTree } from '@/components/dashboard/sources-tree'
 import {
-  fetchAdInsights,
+  fetchAdInsightsRange,
   getCampaignMeta,
   type AdInsightRow,
   type DatePreset,
@@ -153,6 +153,12 @@ export default async function CampanhasPage(props: {
     selected === 'all' ? accounts : accounts.filter((a) => a.id === selected)
 
   const range = presetRange(preset)
+  // Datas YYYY-MM-DD no fuso de São Paulo (UTC-3) para pedir o gasto ao Meta
+  // alinhado ao dia de SP (e não ao fuso da conta de anúncio).
+  const spDate = (iso: string) =>
+    new Date(new Date(iso).getTime() - BRT * 60000).toISOString().slice(0, 10)
+  const since = spDate(range.from)
+  const until = spDate(range.to)
 
   const revColumn = level === 'account' ? 'utm_campaign' : levelCfg.column
   const [revById, paidCountRes, results, campMeta, otherSources] =
@@ -170,9 +176,10 @@ export default async function CampanhasPage(props: {
     })(),
     Promise.all(
       toQuery.map((acc) =>
-        fetchAdInsights(
+        fetchAdInsightsRange(
           { id: acc.id, ad_account_id: acc.ad_account_id, token: acc.token },
-          preset,
+          since,
+          until,
           force
         )
       )

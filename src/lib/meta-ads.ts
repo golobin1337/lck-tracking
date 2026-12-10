@@ -134,7 +134,33 @@ export async function fetchAdInsights(
   datePreset: DatePreset = 'last_30d',
   force = false
 ): Promise<InsightsResult> {
-  const key = `${account.id}:${datePreset}`
+  return insightsCore(account, `date_preset=${datePreset}`, `${account.id}:${datePreset}`, force)
+}
+
+// Igual ao fetchAdInsights, mas delimita por intervalo de datas (YYYY-MM-DD)
+// via time_range. Usado para alinhar o gasto ao dia de São Paulo, já que
+// date_preset=today segue o fuso DA CONTA (que pode diferir de SP).
+export async function fetchAdInsightsRange(
+  account: { id: string; ad_account_id: string; token: string },
+  since: string,
+  until: string,
+  force = false
+): Promise<InsightsResult> {
+  const timeRange = encodeURIComponent(JSON.stringify({ since, until }))
+  return insightsCore(
+    account,
+    `time_range=${timeRange}`,
+    `${account.id}:${since}:${until}`,
+    force
+  )
+}
+
+async function insightsCore(
+  account: { id: string; ad_account_id: string; token: string },
+  rangeParam: string,
+  key: string,
+  force = false
+): Promise<InsightsResult> {
   const now = Date.now()
   const entry = cache.get(key)
 
@@ -176,7 +202,7 @@ export async function fetchAdInsights(
     `${GRAPH_API_BASE}/${GRAPH_API_VERSION}/${normalizeAccountId(
       account.ad_account_id
     )}/insights` +
-    `?level=ad&fields=${fields}&date_preset=${datePreset}&limit=500` +
+    `?level=ad&fields=${fields}&${rangeParam}&limit=500` +
     `&access_token=${encodeURIComponent(account.token)}`
 
   try {
