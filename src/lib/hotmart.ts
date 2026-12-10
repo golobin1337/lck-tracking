@@ -23,6 +23,7 @@ export type HotmartPayload = {
       transaction?: string
       status?: string
       approved_date?: number
+      order_date?: number
       price?: { value?: number; currency_value?: string; currency_code?: string }
       full_price?: { value?: number; currency_value?: string }
       payment?: { type?: string; installments_number?: number }
@@ -71,6 +72,9 @@ export type ParsedHotmart = {
   customer: { name?: string | null; email?: string | null; phone?: string | null }
   // trck vindo do checkout: convenção é pôr lck.id no sck.
   trck: string | null
+  // Data real da venda (ISO). Vem do approved_date (ou order_date) em epoch ms.
+  // Usada para datar a compra pela venda, não pela chegada do webhook.
+  saleDate: string | null
 }
 
 // Retorna null se o evento não for de compra (deve ser ignorado com 200).
@@ -111,6 +115,13 @@ export function parseHotmart(payload: HotmartPayload): ParsedHotmart | null {
   const origin = purchase?.origin ?? {}
   const trck = (origin.sck || origin.src || origin.xcod || '').trim() || null
 
+  // Data real da venda: approved_date (pago) com fallback para order_date.
+  const saleEpoch = purchase?.approved_date ?? purchase?.order_date ?? null
+  const saleDate =
+    typeof saleEpoch === 'number' && saleEpoch > 0
+      ? new Date(saleEpoch).toISOString()
+      : null
+
   return {
     transactionId,
     status,
@@ -126,5 +137,6 @@ export function parseHotmart(payload: HotmartPayload): ParsedHotmart | null {
       phone,
     },
     trck,
+    saleDate,
   }
 }

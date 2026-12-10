@@ -96,6 +96,13 @@ export async function POST(request: Request) {
     installments: payment.installments ?? null,
     productTitle: checkout.title ?? null,
     contentIds,
+    // Data real da venda: dt_create do pagamento (fallback: chegada do webhook).
+    saleDate: (() => {
+      const dt = payment.dt_create
+      if (!dt) return null
+      const d = new Date(dt)
+      return Number.isNaN(d.getTime()) ? null : d.toISOString()
+    })(),
     customer: {
       name: customer.name ?? null,
       email: customer.email ?? null,

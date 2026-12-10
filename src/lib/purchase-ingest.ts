@@ -33,6 +33,9 @@ export type NormalizedPurchase = {
   productTitle: string | null
   contentIds?: string[]
   customer: { name?: string | null; email?: string | null; phone?: string | null }
+  // Data real da venda (ISO) para datar a compra. Se ausente, usa-se a hora de
+  // chegada do webhook (default do banco).
+  saleDate?: string | null
   tracking: {
     utm_content?: string | null
     fbp?: string | null
@@ -254,6 +257,11 @@ export async function processPurchase(
     ga_client_id: visitor?.ga_client_id ?? null,
     webhook_raw: p.rawPayload as Record<string, unknown>,
   }
+
+  // Data a compra pela data REAL da venda (não pela chegada do webhook). Evita
+  // que reenvios de vendas antigas pela plataforma inflem o "hoje". Se não há
+  // data real, o banco usa o default (now()) no insert e mantém no update.
+  if (p.saleDate) purchaseRow.created_at = p.saleDate
 
   // ---- Disparo da conversão (só em 'paid' e ainda não enviada) ----
   if (shouldDispatch) {

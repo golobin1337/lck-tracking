@@ -84,6 +84,7 @@ export async function POST(request: Request) {
     installments: parsed.installments,
     productTitle: parsed.productTitle,
     contentIds: parsed.contentIds,
+    saleDate: parsed.saleDate,
     customer: parsed.customer,
     // A Hotmart não manda fbp/fbc/ip no webhook; o match vem pelo sck (lck.id)
     // → trck_user_id, com fallback por email/telefone.
