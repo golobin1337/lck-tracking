@@ -417,7 +417,7 @@ export function CampaignsFlat({
                     />
                   </td>
                   <td
-                    className="max-w-[240px] truncate px-4 py-4 font-medium"
+                    className="min-w-[180px] max-w-[280px] whitespace-normal break-words px-4 py-4 font-medium"
                     title={r.name}
                   >
                     {r.name}
