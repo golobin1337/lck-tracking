@@ -22,6 +22,7 @@ import {
   CampaignsFlat,
   type FlatCampaign,
 } from '@/components/dashboard/campaigns-flat'
+import { CampaignPeriod } from '@/components/dashboard/campaign-period'
 import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
@@ -34,6 +35,8 @@ type SP = {
   q?: string
   level?: string
   camp?: string
+  from?: string // YYYY-MM-DD (período personalizado)
+  to?: string // YYYY-MM-DD (período personalizado)
 }
 
 type Level = 'account' | 'campaign' | 'adset' | 'ad'
@@ -93,15 +96,23 @@ function presetRange(preset: DatePreset): { from: string; to: string } {
   return { from: from.toISOString(), to: to.toISOString() }
 }
 
-const PRESETS: { value: DatePreset; label: string }[] = [
-  { value: 'today', label: 'Hoje' },
-  { value: 'yesterday', label: 'Ontem' },
-  { value: 'last_7d', label: 'Últimos 7 dias' },
-  { value: 'last_14d', label: 'Últimos 14 dias' },
-  { value: 'last_30d', label: 'Últimos 30 dias' },
-  { value: 'this_month', label: 'Este mês' },
-  { value: 'last_month', label: 'Mês passado' },
-]
+// Período personalizado: duas datas YYYY-MM-DD (no fuso de SP) → intervalo
+// do 00:00 do primeiro dia até 23:59:59.999 do último, como instantes UTC.
+function customRange(fromDay: string, toDay: string): { from: string; to: string } {
+  const parse = (v: string) => {
+    const [y, m, d] = v.split('-').map(Number)
+    return { y, m: (m || 1) - 1, d: d || 1 }
+  }
+  const startOf = (p: { y: number; m: number; d: number }) =>
+    new Date(Date.UTC(p.y, p.m, p.d) + BRT * 60000)
+  const endOf = (p: { y: number; m: number; d: number }) =>
+    new Date(Date.UTC(p.y, p.m, p.d, 23, 59, 59, 999) + BRT * 60000)
+  let a = parse(fromDay)
+  let b = parse(toDay)
+  // Garante from <= to.
+  if (Date.UTC(a.y, a.m, a.d) > Date.UTC(b.y, b.m, b.d)) [a, b] = [b, a]
+  return { from: startOf(a).toISOString(), to: endOf(b).toISOString() }
+}
 
 export default async function CampanhasPage(props: {
   searchParams: Promise<SP>
@@ -114,7 +125,12 @@ export default async function CampanhasPage(props: {
 
   const offerId = await getCurrentOfferId()
   const accounts = user ? await getActiveAdAccounts(user.id, offerId) : []
-  const preset = (sp.preset as DatePreset) || 'today'
+  const presetSel = (sp.preset as string) || 'today'
+  // Personalizado: só vale com as duas datas preenchidas; senão cai no default.
+  const isCustom = presetSel === 'custom' && !!(sp.from && sp.to)
+  const preset = (isCustom || presetSel === 'custom'
+    ? 'today'
+    : presetSel) as DatePreset
   const selected = sp.account && sp.account !== 'all' ? sp.account : 'all'
   const force = sp.refresh === '1'
   const levelCfg =
@@ -152,7 +168,7 @@ export default async function CampanhasPage(props: {
   const toQuery =
     selected === 'all' ? accounts : accounts.filter((a) => a.id === selected)
 
-  const range = presetRange(preset)
+  const range = isCustom ? customRange(sp.from!, sp.to!) : presetRange(preset)
   // Datas YYYY-MM-DD no fuso de São Paulo (UTC-3) para pedir o gasto ao Meta
   // alinhado ao dia de SP (e não ao fuso da conta de anúncio).
   const spDate = (iso: string) =>
@@ -339,7 +355,12 @@ export default async function CampanhasPage(props: {
   const hrefWith = (patch: Partial<SP>) => {
     const params = new URLSearchParams()
     params.set('account', patch.account ?? selected)
-    params.set('preset', patch.preset ?? preset)
+    params.set('preset', patch.preset ?? presetSel)
+    // Mantém as datas do período personalizado ao navegar (abas, Atualizar…).
+    if (isCustom) {
+      params.set('from', sp.from!)
+      params.set('to', sp.to!)
+    }
     params.set('level', patch.level ?? level)
     // camp: '' no patch limpa a seleção; undefined mantém a atual.
     const nextCamp =
@@ -483,21 +504,7 @@ export default async function CampanhasPage(props: {
                 </select>
               </div>
             )}
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="preset">Período</Label>
-              <select
-                id="preset"
-                name="preset"
-                defaultValue={preset}
-                className="h-10 rounded-md border border-input bg-background/60 px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                {PRESETS.map((p) => (
-                  <option key={p.value} value={p.value}>
-                    {p.label}
-                  </option>
-                ))}
-              </select>
-            </div>
+            <CampaignPeriod preset={presetSel} from={sp.from} to={sp.to} />
             <Button type="submit">Aplicar</Button>
           </form>
         </CardContent>
