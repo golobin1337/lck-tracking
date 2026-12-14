@@ -36,6 +36,10 @@ export type NormalizedPurchase = {
   // Data real da venda (ISO) para datar a compra. Se ausente, usa-se a hora de
   // chegada do webhook (default do banco).
   saleDate?: string | null
+  // Order bumps comprados nesta venda: quantidade, valor somado (BRL) e itens.
+  orderbumps?: number
+  orderbumpValor?: number
+  orderbumpItens?: Array<{ id: string; title: string; valor: number }>
   tracking: {
     utm_content?: string | null
     fbp?: string | null
@@ -280,6 +284,11 @@ export async function processPurchase(
   // que reenvios de vendas antigas pela plataforma inflem o "hoje". Se não há
   // data real, o banco usa o default (now()) no insert e mantém no update.
   if (p.saleDate) purchaseRow.created_at = p.saleDate
+
+  // Order bumps (quando a plataforma informa).
+  if (p.orderbumps != null) purchaseRow.orderbumps = p.orderbumps
+  if (p.orderbumpValor != null) purchaseRow.orderbump_valor = p.orderbumpValor
+  if (p.orderbumpItens != null) purchaseRow.orderbump_itens = p.orderbumpItens
 
   // ---- Disparo da conversão (só em 'paid' e ainda não enviada) ----
   if (shouldDispatch) {

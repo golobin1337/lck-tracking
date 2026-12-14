@@ -11,6 +11,7 @@ import {
   getSalesByHour,
   getSalesByWeekday,
   getSourceBreakdown,
+  getOrderBumpBreakdown,
   type DateRange,
 } from '@/lib/analytics'
 import { PageHeader } from '@/components/dashboard/page-header'
@@ -25,6 +26,7 @@ import { SalesByHour } from '@/components/dashboard/sales-by-hour'
 import { ProfitByHour } from '@/components/dashboard/profit-by-hour'
 import { WeekdayChart } from '@/components/dashboard/weekday-chart'
 import { BreakdownList } from '@/components/dashboard/breakdown-list'
+import { OrderBumpsList } from '@/components/dashboard/order-bumps-list'
 import {
   resolveRange,
   fmtRangeLabel,
@@ -137,6 +139,7 @@ export default async function DashboardPage(props: {
     salesByHour,
     weekday,
     sources,
+    orderBumps,
   ] = await Promise.all([
     getMetaData(range, offerId),
     getRevenueStats(supabase, range, offerId),
@@ -149,6 +152,7 @@ export default async function DashboardPage(props: {
     getSalesByHour(supabase, range, offerId),
     getSalesByWeekday(supabase, range, offerId),
     getSourceBreakdown(supabase, range, offerId),
+    getOrderBumpBreakdown(supabase, range, offerId),
   ])
   const stats = await getOverviewStats(supabase, range, meta.clicks, offerId)
 
@@ -380,6 +384,19 @@ export default async function DashboardPage(props: {
           </CardContent>
         </Card>
       </div>
+
+      {/* ── Order bumps vendidos (por nome) ── */}
+      <Card className="mt-4">
+        <CardHeader>
+          <CardTitle className="text-base">Order bumps vendidos</CardTitle>
+          <CardDescription>
+            Quantas vezes cada order bump foi comprado no período.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <OrderBumpsList data={orderBumps} />
+        </CardContent>
+      </Card>
 
       {/* ── Vendas por produto (receita + quantidade) ── */}
       <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">

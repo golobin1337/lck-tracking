@@ -252,6 +252,66 @@ export async function getRevenueByMetaId(
   return map
 }
 
+// Order bumps por id de anúncio (soma a quantidade de bumps das vendas pagas
+// atribuídas a cada anúncio/conjunto/campanha, via o id no utm_*).
+export async function getOrderBumpsByMetaId(
+  supabase: SupabaseClient,
+  column: 'utm_campaign' | 'utm_medium' | 'utm_content',
+  offerId?: string | null,
+  range?: { from: string; to: string }
+): Promise<Map<string, { bumps: number; valor: number }>> {
+  let q = supabase
+    .from('purchases')
+    .select(`orderbumps, orderbump_valor, ${column}`)
+    .eq('status', 'paid')
+    .gt('orderbumps', 0)
+  if (offerId) q = q.eq('offer_id', offerId)
+  if (range) q = q.gte('created_at', range.from).lte('created_at', range.to)
+  const { data } = await q
+  const map = new Map<string, { bumps: number; valor: number }>()
+  for (const r of (data ?? []) as Record<string, unknown>[]) {
+    const id = extractMetaId(r[column] as string)
+    if (!id) continue
+    const cur = map.get(id) ?? { bumps: 0, valor: 0 }
+    cur.bumps += Number(r.orderbumps) || 0
+    cur.valor += Number(r.orderbump_valor) || 0
+    map.set(id, cur)
+  }
+  return map
+}
+
+// Breakdown dos order bumps por NOME (ranking): quantidade de vezes vendido e
+// valor somado (BRL). Lê purchases.orderbump_itens das vendas pagas no período.
+export type OrderBumpStat = { title: string; count: number; valor: number }
+export async function getOrderBumpBreakdown(
+  supabase: SupabaseClient,
+  range?: DateRange,
+  offerId?: string | null
+): Promise<OrderBumpStat[]> {
+  let q = supabase
+    .from('purchases')
+    .select('orderbump_itens')
+    .eq('status', 'paid')
+    .gt('orderbumps', 0)
+  if (offerId) q = q.eq('offer_id', offerId)
+  if (range) q = q.gte('created_at', range.from).lte('created_at', range.to)
+  const { data } = await q
+  const map = new Map<string, OrderBumpStat>()
+  for (const r of (data ?? []) as Record<string, unknown>[]) {
+    const itens = (r.orderbump_itens as
+      | Array<{ title?: string; valor?: number }>
+      | null) ?? []
+    for (const it of itens) {
+      const title = (it.title || 'Order bump').trim()
+      const cur = map.get(title) ?? { title, count: 0, valor: 0 }
+      cur.count += 1
+      cur.valor += Number(it.valor) || 0
+      map.set(title, cur)
+    }
+  }
+  return [...map.values()].sort((a, b) => b.count - a.count || b.valor - a.valor)
+}
+
 export async function getCheckoutByMetaId(
   supabase: SupabaseClient,
   column: 'utm_campaign' | 'utm_medium' | 'utm_content',

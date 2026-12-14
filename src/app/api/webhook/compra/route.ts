@@ -84,6 +84,18 @@ export async function POST(request: Request) {
     payload.products?.map((p) => p.id) ??
     (checkout.id ? [checkout.id] : undefined)
 
+  // Order bumps comprados: checkout.orderbump[] traz os bumps adquiridos (cada
+  // um com amount em centavos). Contamos a quantidade e somamos o valor (BRL).
+  const bumps = Array.isArray(checkout.orderbump) ? checkout.orderbump : []
+  const orderbumps = bumps.length
+  const orderbumpValor =
+    centsToAmount(bumps.reduce((s, b) => s + (b.amount || 0), 0)) ?? 0
+  const orderbumpItens = bumps.map((b) => ({
+    id: b.id,
+    title: b.title,
+    valor: centsToAmount(b.amount) ?? 0,
+  }))
+
   // Wiapy opera em BRL (centavos BRL) → sem conversão.
   const normalized: NormalizedPurchase = {
     platform: 'wiapy',
@@ -103,6 +115,9 @@ export async function POST(request: Request) {
       const d = new Date(dt)
       return Number.isNaN(d.getTime()) ? null : d.toISOString()
     })(),
+    orderbumps,
+    orderbumpValor,
+    orderbumpItens,
     customer: {
       name: customer.name ?? null,
       email: customer.email ?? null,

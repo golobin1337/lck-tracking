@@ -9,7 +9,11 @@ import {
 import { createClient } from '@/lib/supabase/server'
 import { getCurrentOfferId } from '@/lib/offers'
 import { getActiveAdAccounts } from '@/lib/destinations'
-import { getRevenueByMetaId, getOtherSourcesTree } from '@/lib/analytics'
+import {
+  getRevenueByMetaId,
+  getOrderBumpsByMetaId,
+  getOtherSourcesTree,
+} from '@/lib/analytics'
 import { SourcesTree } from '@/components/dashboard/sources-tree'
 import {
   fetchAdInsightsRange,
@@ -177,9 +181,13 @@ export default async function CampanhasPage(props: {
   const until = spDate(range.to)
 
   const revColumn = level === 'account' ? 'utm_campaign' : levelCfg.column
-  const [revById, paidCountRes, results, campMeta, otherSources] =
+  const [revById, bumpsById, paidCountRes, results, campMeta, otherSources] =
     await Promise.all([
     getRevenueByMetaId(supabase, revColumn, offerId, range),
+    // Order bumps só são exibidos no nível de anúncio — evita query à toa.
+    level === 'ad'
+      ? getOrderBumpsByMetaId(supabase, revColumn, offerId, range)
+      : Promise.resolve(new Map<string, { bumps: number; valor: number }>()),
     (() => {
       let q = supabase
         .from('purchases')
@@ -250,9 +258,12 @@ export default async function CampanhasPage(props: {
       const campIds = new Set(accRows.map((r) => r.campaign_id))
       let revenue = 0
       let sales = 0
+      let bumps = 0
       for (const cid of campIds) {
         const rev = revById.get(cid)
         if (rev) { revenue += rev.revenue; sales += rev.count }
+        const bp = bumpsById.get(cid)
+        if (bp) bumps += bp.bumps
       }
       return {
         id: acc.id,
@@ -260,7 +271,7 @@ export default async function CampanhasPage(props: {
         status: '',
         budget: null,
         spend, clicks, impressions, reach, video_views_3s, thruplay, video_p100,
-        revenue, sales, ic,
+        revenue, sales, ic, bumps,
         accountId: acc.id,
       }
     })
@@ -303,6 +314,7 @@ export default async function CampanhasPage(props: {
 
     flatRows = [...groups.values()].map((g) => {
       const rev = revById.get(g.id)
+      const bump = bumpsById.get(g.id)
       return {
         id: g.id,
         name: g.name,
@@ -323,6 +335,7 @@ export default async function CampanhasPage(props: {
         revenue: rev?.revenue ?? 0,
         sales: rev?.count ?? 0,
         ic: g.ic,
+        bumps: bump?.bumps ?? 0,
         accountId: entityAccount.get(g.id) ?? '',
       }
     })
@@ -543,6 +556,7 @@ export default async function CampanhasPage(props: {
           nameLabel={levelCfg.label.slice(0, -1)}
           selectable={level === 'campaign'}
           selectedIds={campList}
+          showBumps={level === 'ad'}
         />
       </div>
 

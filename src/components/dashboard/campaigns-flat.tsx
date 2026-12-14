@@ -27,6 +27,7 @@ export type FlatCampaign = {
   spend: number
   revenue: number
   sales: number
+  bumps?: number
   clicks: number
   impressions: number
   reach: number
@@ -278,11 +279,15 @@ export function CampaignsFlat({
   nameLabel = 'Campanha',
   selectable = false,
   selectedIds = [],
+  showBumps = false,
 }: {
   rows: FlatCampaign[]
   nameLabel?: string
   selectable?: boolean
   selectedIds?: string[]
+  // Coluna "Order bumps" só faz sentido no nível de ANÚNCIO (onde a venda e o
+  // bump pertencem ao mesmo criativo). Não aparece em Contas/Campanhas/Conjuntos.
+  showBumps?: boolean
 }) {
   const pathname = usePathname()
   const searchParams = useSearchParams()
@@ -327,6 +332,7 @@ export function CampaignsFlat({
       acc.spend += r.spend
       acc.revenue += r.revenue
       acc.sales += r.sales
+      acc.bumps += r.bumps ?? 0
       acc.clicks += r.clicks
       acc.impressions += r.impressions
       acc.reach += r.reach
@@ -337,7 +343,7 @@ export function CampaignsFlat({
       acc.budget += r.budget ?? 0
       return acc
     },
-    { spend: 0, revenue: 0, sales: 0, clicks: 0, impressions: 0, reach: 0, video_views_3s: 0, thruplay: 0, video_p100: 0, ic: 0, budget: 0 }
+    { spend: 0, revenue: 0, sales: 0, bumps: 0, clicks: 0, impressions: 0, reach: 0, video_views_3s: 0, thruplay: 0, video_p100: 0, ic: 0, budget: 0 }
   )
 
   const roas = (rev: number, sp: number) => (sp > 0 ? rev / sp : null)
@@ -385,7 +391,7 @@ export function CampaignsFlat({
   return (
     <div className="overflow-hidden rounded-xl border border-border">
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[1360px] text-sm [&_td:not(:first-child)]:border-l [&_td:not(:first-child)]:border-border/20 [&_th:not(:first-child)]:border-l [&_th:not(:first-child)]:border-border/20">
+        <table className="w-full min-w-[1480px] text-sm [&_td:not(:first-child)]:border-l [&_td:not(:first-child)]:border-border/20 [&_th:not(:first-child)]:border-l [&_th:not(:first-child)]:border-border/20">
           <thead>
             <tr className="border-b border-border bg-secondary/40">
               {selectable && <th className="w-10 px-3 py-3" />}
@@ -399,6 +405,11 @@ export function CampaignsFlat({
               <Head right hint="Valor investido em anúncios no período">Gastos</Head>
               <Head right hint="Receita das vendas atribuídas">Faturamento</Head>
               <Head right hint="Número de vendas aprovadas">Vendas</Head>
+              {showBumps && (
+                <Head right hint="Quantidade total de order bumps comprados nas vendas deste anúncio">
+                  Order bumps
+                </Head>
+              )}
               <Head right hint="Retorno sobre investimento (faturamento ÷ gastos)">ROI</Head>
               <Head right hint="Custo por aquisição (gastos ÷ vendas)">CPA</Head>
               <Head right hint="Initiate Checkout — checkouts iniciados">IC</Head>
@@ -489,6 +500,11 @@ export function CampaignsFlat({
                     <Money v={r.revenue} />
                   </td>
                   <td className="tabular px-4 py-4 text-right">{r.sales}</td>
+                  {showBumps && (
+                    <td className="tabular px-4 py-4 text-right text-muted-foreground">
+                      {r.bumps ? r.bumps : '—'}
+                    </td>
+                  )}
                   <td
                     className={cn(
                       'px-4 py-4 text-right tabular font-semibold',
@@ -562,6 +578,11 @@ export function CampaignsFlat({
                 <Money v={t.revenue} />
               </td>
               <td className="tabular px-4 py-4 text-right">{t.sales}</td>
+              {showBumps && (
+                <td className="tabular px-4 py-4 text-right">
+                  {t.bumps ? t.bumps : '—'}
+                </td>
+              )}
               <td className="px-4 py-4 text-right">
                 {roas(t.revenue, t.spend) !== null ? (
                   <span
