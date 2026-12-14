@@ -437,12 +437,21 @@ export async function getAdSpendByHour(
 
 // ---- Metadados (status + orçamento) de campanhas, conjuntos e anúncios ----
 export type CampaignMeta = {
+  // Status CONFIGURADO (ACTIVE/PAUSED) — o liga/desliga do usuário. É o que o
+  // toggle reflete. NÃO usar effective_status aqui: ele vira IN_PROCESS/em
+  // revisão ao mexer no orçamento e assume ADSET_PAUSED/WITH_ISSUES nos ads,
+  // o que faria a entidade parecer "desativada" sem ter sido.
   status: string
+  effectiveStatus: string // status efetivo (entrega real) — para diagnóstico
   budget: number | null // em BRL (convertido) — só para exibição
   budgetNative: number | null // na moeda da conta — para editar na Meta
   currency: string // moeda da conta (BRL, EUR, …)
   budgetType: 'daily' | 'lifetime' | null
 }
+// TTL curto e próprio: status/orçamento precisam refletir rápido após uma
+// alteração (pausar, mudar budget). É uma chamada leve, então não reusa o TTL
+// de 20 min dos insights (que existe por causa de rate limit do gasto).
+const CAMP_META_TTL_MS = 45_000
 const campMetaCache = new Map<
   string,
   { map: Record<string, CampaignMeta>; fetchedAt: number }
@@ -456,7 +465,7 @@ async function fetchCampaignMetaAccount(account: {
   const key = account.id + ':campmeta'
   const now = Date.now()
   const cached = campMetaCache.get(key)
-  if (cached && now - cached.fetchedAt < AD_INSIGHTS_TTL_MS) return cached.map
+  if (cached && now - cached.fetchedAt < CAMP_META_TTL_MS) return cached.map
   const empty: Record<string, CampaignMeta> = {}
   if (metaIsDown()) return cached?.map ?? empty
 
@@ -464,7 +473,7 @@ async function fetchCampaignMetaAccount(account: {
     `${GRAPH_API_BASE}/${GRAPH_API_VERSION}/${normalizeAccountId(
       account.ad_account_id
     )}` +
-    `?fields=currency,campaigns.limit(500){id,effective_status,daily_budget,lifetime_budget,adsets.limit(500){id,effective_status,ads.limit(500){id,effective_status}}}` +
+    `?fields=currency,campaigns.limit(500){id,status,effective_status,daily_budget,lifetime_budget,adsets.limit(500){id,status,effective_status,ads.limit(500){id,status,effective_status}}}` +
     `&access_token=${encodeURIComponent(account.token)}`
 
   try {
@@ -483,7 +492,8 @@ async function fetchCampaignMetaAccount(account: {
       const lifeCents = Number(c.lifetime_budget ?? 0)
       const cents = dailyCents || lifeCents
       map[String(c.id)] = {
-        status: String(c.effective_status ?? ''),
+        status: String(c.status ?? c.effective_status ?? ''),
+        effectiveStatus: String(c.effective_status ?? ''),
         budget: cents > 0 ? (cents / 100) * rate : null,
         budgetNative: cents > 0 ? cents / 100 : null,
         currency,
@@ -491,7 +501,8 @@ async function fetchCampaignMetaAccount(account: {
       }
       for (const as of c.adsets?.data ?? []) {
         map[String(as.id)] = {
-          status: String(as.effective_status ?? ''),
+          status: String(as.status ?? as.effective_status ?? ''),
+          effectiveStatus: String(as.effective_status ?? ''),
           budget: null,
           budgetNative: null,
           currency,
@@ -499,7 +510,8 @@ async function fetchCampaignMetaAccount(account: {
         }
         for (const ad of as.ads?.data ?? []) {
           map[String(ad.id)] = {
-            status: String(ad.effective_status ?? ''),
+            status: String(ad.status ?? ad.effective_status ?? ''),
+            effectiveStatus: String(ad.effective_status ?? ''),
             budget: null,
             budgetNative: null,
             currency,
