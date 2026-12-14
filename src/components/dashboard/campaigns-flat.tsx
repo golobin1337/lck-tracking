@@ -219,6 +219,47 @@ function BudgetCell({
   )
 }
 
+// Diagnóstico estilo UTMify: classifica a linha pelo ROI (faturamento ÷ gasto).
+// Cortes: ≥1,2 lucro · 0,9–1,2 no limite · <0,9 prejuízo · sem gasto/venda = sem dados.
+function diagnose(
+  spend: number,
+  sales: number,
+  roi: number | null
+): { label: string; cls: string } {
+  if (spend === 0 && sales === 0)
+    return { label: 'Sem dados', cls: 'bg-secondary text-muted-foreground' }
+  // Vendeu sem gasto (ROI "infinito") → lucro.
+  if (spend === 0 && sales > 0)
+    return { label: 'Dando lucro', cls: 'bg-success/15 text-success' }
+  if (roi === null)
+    return { label: 'Sem dados', cls: 'bg-secondary text-muted-foreground' }
+  if (roi >= 1.2) return { label: 'Dando lucro', cls: 'bg-success/15 text-success' }
+  if (roi >= 0.9) return { label: 'No limite', cls: 'bg-amber/15 text-amber' }
+  return { label: 'Vendendo no prejuízo', cls: 'bg-destructive/15 text-destructive' }
+}
+
+function DiagnosticPill({
+  spend,
+  sales,
+  roi,
+}: {
+  spend: number
+  sales: number
+  roi: number | null
+}) {
+  const d = diagnose(spend, sales, roi)
+  return (
+    <span
+      className={cn(
+        'inline-flex items-center whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-medium',
+        d.cls
+      )}
+    >
+      {d.label}
+    </span>
+  )
+}
+
 function Money({ v, color }: { v: number; color?: boolean }) {
   return (
     <span
@@ -344,12 +385,15 @@ export function CampaignsFlat({
   return (
     <div className="overflow-hidden rounded-xl border border-border">
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[1200px] text-sm [&_td:not(:first-child)]:border-l [&_td:not(:first-child)]:border-border/20 [&_th:not(:first-child)]:border-l [&_th:not(:first-child)]:border-border/20">
+        <table className="w-full min-w-[1360px] text-sm [&_td:not(:first-child)]:border-l [&_td:not(:first-child)]:border-border/20 [&_th:not(:first-child)]:border-l [&_th:not(:first-child)]:border-border/20">
           <thead>
             <tr className="border-b border-border bg-secondary/40">
               {selectable && <th className="w-10 px-3 py-3" />}
               <Head>Status</Head>
               <Head>{nameLabel}</Head>
+              <Head hint="Status de lucro pelo ROI: ≥1,2 lucro · 0,9–1,2 no limite · <0,9 prejuízo">
+                Diagnóstico
+              </Head>
               <Head right hint="Faturamento menos gastos com anúncios">Lucro</Head>
               <Head right hint="Orçamento configurado (diário ou total)">Orçamento</Head>
               <Head right hint="Valor investido em anúncios no período">Gastos</Head>
@@ -421,6 +465,9 @@ export function CampaignsFlat({
                     title={r.name}
                   >
                     {r.name}
+                  </td>
+                  <td className="px-4 py-4">
+                    <DiagnosticPill spend={r.spend} sales={r.sales} roi={ro} />
                   </td>
                   <td className="px-4 py-4 text-right font-medium">
                     <Money v={lucro} color />
@@ -494,6 +541,13 @@ export function CampaignsFlat({
               <td className="px-4 py-4" />
               <td className="px-4 py-4">
                 {sorted.length} {nameLabel.toLowerCase()}s
+              </td>
+              <td className="px-4 py-4">
+                <DiagnosticPill
+                  spend={t.spend}
+                  sales={t.sales}
+                  roi={roas(t.revenue, t.spend)}
+                />
               </td>
               <td className="px-4 py-4 text-right">
                 <Money v={t.revenue - t.spend} color />
