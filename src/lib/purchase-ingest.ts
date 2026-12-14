@@ -208,9 +208,27 @@ export async function processPurchase(
   // ---- Idempotência ----
   const { data: existing } = await admin
     .from('purchases')
-    .select('id, conversion_sent')
+    .select('id, conversion_sent, status')
     .eq('transaction_id', transactionId)
     .maybeSingle()
+
+  // Proteção contra webhook fora de ordem: a plataforma manda um evento quando
+  // o Pix/boleto é GERADO (unpaid) e outro quando é PAGO (paid). Se o 'unpaid'
+  // chega atrasado/reenviado DEPOIS do 'paid', não pode rebaixar a venda paga.
+  // Ignora qualquer evento pré-pagamento (unpaid/recusado) sobre uma venda já
+  // paga — mantém como paga. (refunded/chargedback SÃO transições válidas pós-
+  // pagamento e continuam passando.)
+  const isPrePayment =
+    p.status === 'unpaid' || p.status === 'credit_card_declined'
+  if (existing?.status === 'paid' && isPrePayment) {
+    return {
+      ok: true,
+      transaction_id: transactionId,
+      status: 'paid',
+      match_type: matchType,
+      conversion_dispatched: false,
+    }
+  }
 
   const shouldDispatch =
     p.status === 'paid' && existing?.conversion_sent !== true
