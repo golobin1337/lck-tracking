@@ -7,7 +7,6 @@ import {
   XAxis,
   YAxis,
   ReferenceLine,
-  LabelList,
   ResponsiveContainer,
 } from 'recharts'
 import { formatCurrency } from '@/lib/utils'
@@ -28,7 +27,10 @@ function ProfitLabel(props: {
   const n = Number(value)
   if (!n) return null
   const cx = x + width / 2
-  const ly = n >= 0 ? y - 5 : y + height + 11
+  // Normaliza (algumas versões do recharts mandam height negativo).
+  const top = height >= 0 ? y : y + height
+  const bottom = height >= 0 ? y + height : y
+  const ly = n >= 0 ? top - 5 : bottom + 11
   return (
     <text
       x={cx}
@@ -83,11 +85,15 @@ export function ProfitByHour({ data }: { data: HourProfit[] }) {
             />
             <YAxis hide domain={domain} />
             <ReferenceLine y={0} stroke="hsl(var(--border))" />
-            <Bar dataKey="profit" radius={[3, 3, 0, 0]} isAnimationActive={false}>
+            <Bar
+              dataKey="profit"
+              radius={[3, 3, 0, 0]}
+              isAnimationActive={false}
+              label={<ProfitLabel />}
+            >
               {data.map((d, i) => (
                 <Cell key={i} fill={d.profit >= 0 ? POS : NEG} />
               ))}
-              <LabelList dataKey="profit" content={<ProfitLabel />} />
             </Bar>
           </BarChart>
         </ResponsiveContainer>
