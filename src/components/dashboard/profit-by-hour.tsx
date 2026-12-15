@@ -14,23 +14,25 @@ import { formatCurrency } from '@/lib/utils'
 
 export type HourProfit = { label: string; profit: number }
 
-// Rótulo do valor: positivos acima do topo da barra; negativos logo ACIMA da
-// linha do zero (o `y` de uma barra negativa é a baseline). Assim o valor nunca
-// desce até o eixo das horas e não há colisão.
+// Rótulo do valor: positivos acima do topo da barra; negativos ABAIXO do fim
+// da barra. A folga no domínio do eixo Y (ver YAxis) garante que nenhuma barra
+// encoste na borda, então o rótulo de baixo nunca colide com o eixo das horas.
 function ProfitLabel(props: {
   x?: number
   y?: number
   width?: number
+  height?: number
   value?: number | string
 }) {
-  const { x = 0, y = 0, width = 0, value } = props
+  const { x = 0, y = 0, width = 0, height = 0, value } = props
   const n = Number(value)
   if (!n) return null
   const cx = x + width / 2
+  const ly = n >= 0 ? y - 5 : y + height + 11
   return (
     <text
       x={cx}
-      y={y - 5}
+      y={ly}
       textAnchor="middle"
       fontSize={9}
       fill="hsl(var(--muted-foreground))"
@@ -43,6 +45,16 @@ function ProfitLabel(props: {
 export function ProfitByHour({ data }: { data: HourProfit[] }) {
   const POS = 'hsl(222 85% 58%)'
   const NEG = 'hsl(var(--destructive))'
+
+  // Folga na escala: ~22% abaixo do mínimo e acima do máximo, para as barras
+  // não encostarem na borda e sobrar espaço para os rótulos (acima/abaixo).
+  const vals = data.map((d) => d.profit)
+  const max = Math.max(0, ...vals)
+  const min = Math.min(0, ...vals)
+  const domain: [number, number] = [
+    min < 0 ? min * 1.22 - 1 : 0,
+    max > 0 ? max * 1.18 + 1 : 1,
+  ]
 
   return (
     <div>
@@ -69,7 +81,7 @@ export function ProfitByHour({ data }: { data: HourProfit[] }) {
               tickLine={false}
               tick={{ fontSize: 10, fill: 'hsl(var(--muted-foreground))' }}
             />
-            <YAxis hide />
+            <YAxis hide domain={domain} />
             <ReferenceLine y={0} stroke="hsl(var(--border))" />
             <Bar dataKey="profit" radius={[3, 3, 0, 0]} isAnimationActive={false}>
               {data.map((d, i) => (
