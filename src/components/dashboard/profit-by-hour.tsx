@@ -27,10 +27,10 @@ function ProfitLabel(props: {
   const n = Number(value)
   if (!n) return null
   const cx = x + width / 2
-  // Normaliza (algumas versões do recharts mandam height negativo).
-  const top = height >= 0 ? y : y + height
-  const bottom = height >= 0 ? y + height : y
-  const ly = n >= 0 ? top - 5 : bottom + 11
+  // Positivo: `y` é o topo da barra → rótulo acima (y - 5).
+  // Negativo: recharts manda `y` = linha do zero e `height` negativo; o fundo
+  // real da barra é y + |height| → rótulo abaixo dele.
+  const ly = n >= 0 ? y - 5 : y + Math.abs(height) + 12
   return (
     <text
       x={cx}
