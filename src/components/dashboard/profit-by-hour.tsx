@@ -13,24 +13,21 @@ import { formatCurrency } from '@/lib/utils'
 
 export type HourProfit = { label: string; profit: number }
 
-// Rótulo do valor: positivos acima do topo da barra; negativos ABAIXO do fim
-// da barra. A folga no domínio do eixo Y (ver YAxis) garante que nenhuma barra
-// encoste na borda, então o rótulo de baixo nunca colide com o eixo das horas.
+// Rótulo do valor. `y` é sempre a borda SUPERIOR do retângulo da barra: o topo
+// (lucro) ou a linha do zero (prejuízo, pois a barra desce a partir do zero).
+// Colocar o número logo acima dessa borda o mantém sempre perto do zero/topo e
+// NUNCA perto do eixo das horas lá embaixo — elimina a colisão por completo.
 function ProfitLabel(props: {
   x?: number
   y?: number
   width?: number
-  height?: number
   value?: number | string
 }) {
-  const { x = 0, y = 0, width = 0, height = 0, value } = props
+  const { x = 0, y = 0, width = 0, value } = props
   const n = Number(value)
   if (!n) return null
   const cx = x + width / 2
-  // Positivo: `y` é o topo da barra → rótulo acima (y - 5).
-  // Negativo: recharts manda `y` = linha do zero e `height` negativo; o fundo
-  // real da barra é y + |height| → rótulo abaixo dele.
-  const ly = n >= 0 ? y - 5 : y + Math.abs(height) + 12
+  const ly = y - 5
   return (
     <text
       x={cx}
@@ -54,7 +51,7 @@ export function ProfitByHour({ data }: { data: HourProfit[] }) {
   const max = Math.max(0, ...vals)
   const min = Math.min(0, ...vals)
   const domain: [number, number] = [
-    min < 0 ? min * 1.6 - 2 : 0,
+    min < 0 ? min * 1.12 - 1 : 0,
     max > 0 ? max * 1.2 + 1 : 1,
   ]
 
