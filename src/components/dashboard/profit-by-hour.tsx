@@ -14,6 +14,32 @@ import { formatCurrency } from '@/lib/utils'
 
 export type HourProfit = { label: string; profit: number }
 
+// Rótulo do valor: positivos acima do topo da barra; negativos logo ACIMA da
+// linha do zero (o `y` de uma barra negativa é a baseline). Assim o valor nunca
+// desce até o eixo das horas e não há colisão.
+function ProfitLabel(props: {
+  x?: number
+  y?: number
+  width?: number
+  value?: number | string
+}) {
+  const { x = 0, y = 0, width = 0, value } = props
+  const n = Number(value)
+  if (!n) return null
+  const cx = x + width / 2
+  return (
+    <text
+      x={cx}
+      y={y - 5}
+      textAnchor="middle"
+      fontSize={9}
+      fill="hsl(var(--muted-foreground))"
+    >
+      {formatCurrency(n)}
+    </text>
+  )
+}
+
 export function ProfitByHour({ data }: { data: HourProfit[] }) {
   const POS = 'hsl(222 85% 58%)'
   const NEG = 'hsl(var(--destructive))'
@@ -49,15 +75,7 @@ export function ProfitByHour({ data }: { data: HourProfit[] }) {
               {data.map((d, i) => (
                 <Cell key={i} fill={d.profit >= 0 ? POS : NEG} />
               ))}
-              <LabelList
-                dataKey="profit"
-                position="top"
-                formatter={(v) => {
-                  const n = Number(v)
-                  return n !== 0 ? formatCurrency(n) : ''
-                }}
-                style={{ fontSize: 9, fill: 'hsl(var(--muted-foreground))' }}
-              />
+              <LabelList dataKey="profit" content={<ProfitLabel />} />
             </Bar>
           </BarChart>
         </ResponsiveContainer>
