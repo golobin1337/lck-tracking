@@ -48,14 +48,14 @@ export function ProfitByHour({ data }: { data: HourProfit[] }) {
   const POS = 'hsl(222 85% 58%)'
   const NEG = 'hsl(var(--destructive))'
 
-  // Folga na escala: ~22% abaixo do mínimo e acima do máximo, para as barras
-  // não encostarem na borda e sobrar espaço para os rótulos (acima/abaixo).
+  // Folga na escala: bastante espaço ABAIXO do mínimo (o rótulo de prejuízo fica
+  // sob a barra e não pode encostar no eixo das horas) e acima do máximo.
   const vals = data.map((d) => d.profit)
   const max = Math.max(0, ...vals)
   const min = Math.min(0, ...vals)
   const domain: [number, number] = [
-    min < 0 ? min * 1.22 - 1 : 0,
-    max > 0 ? max * 1.18 + 1 : 1,
+    min < 0 ? min * 1.6 - 2 : 0,
+    max > 0 ? max * 1.2 + 1 : 1,
   ]
 
   return (
@@ -70,11 +70,11 @@ export function ProfitByHour({ data }: { data: HourProfit[] }) {
           Prejuízo −
         </span>
       </div>
-      <div className="h-64 w-full">
+      <div className="h-72 w-full">
         <ResponsiveContainer>
           <BarChart
             data={data}
-            margin={{ top: 20, right: 6, left: 0, bottom: 0 }}
+            margin={{ top: 20, right: 6, left: 0, bottom: 8 }}
           >
             <XAxis
               dataKey="label"
