@@ -6,7 +6,6 @@ import {
   Cell,
   XAxis,
   YAxis,
-  ReferenceLine,
   ResponsiveContainer,
 } from 'recharts'
 import { formatCurrency } from '@/lib/utils'
@@ -81,7 +80,6 @@ export function ProfitByHour({ data }: { data: HourProfit[] }) {
               tick={{ fontSize: 10, fill: 'hsl(var(--muted-foreground))' }}
             />
             <YAxis hide domain={domain} />
-            <ReferenceLine y={0} stroke="hsl(var(--border))" />
             <Bar
               dataKey="profit"
               radius={[3, 3, 0, 0]}
