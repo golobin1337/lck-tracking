@@ -5,6 +5,8 @@ import {
   FolderPlus,
   LayoutGrid,
   MonitorSmartphone,
+  ListFilter,
+  X,
 } from 'lucide-react'
 import { createClient } from '@/lib/supabase/server'
 import { getCurrentOfferId } from '@/lib/offers'
@@ -41,6 +43,7 @@ type SP = {
   camp?: string
   from?: string // YYYY-MM-DD (período personalizado)
   to?: string // YYYY-MM-DD (período personalizado)
+  only?: string // '1' = mostrar só as campanhas selecionadas
 }
 
 type Level = 'account' | 'campaign' | 'adset' | 'ad'
@@ -362,6 +365,12 @@ export default async function CampanhasPage(props: {
   const q = (sp.q ?? '').trim().toLowerCase()
   if (q) flatRows = flatRows.filter((r) => r.name.toLowerCase().includes(q))
 
+  // "Filtrar selecionadas" (estilo UTMify): no nível de campanha, mostra só as
+  // campanhas marcadas pelos checkboxes (lista em `camp`).
+  const onlySelected =
+    level === 'campaign' && sp.only === '1' && campList.length > 0
+  if (onlySelected) flatRows = flatRows.filter((r) => campList.includes(r.id))
+
   const totalSales = flatRows.reduce((s, r) => s + r.sales, 0)
   const untracked = Math.max(0, (paidCountRes.count ?? 0) - totalSales)
 
@@ -379,6 +388,9 @@ export default async function CampanhasPage(props: {
     const nextCamp =
       patch.camp !== undefined ? patch.camp : campList.join(',')
     if (nextCamp) params.set('camp', nextCamp)
+    // only: '' no patch limpa o filtro; undefined mantém o atual.
+    const nextOnly = patch.only !== undefined ? patch.only : sp.only ?? ''
+    if (nextOnly === '1') params.set('only', '1')
     if (sp.q) params.set('q', sp.q)
     if (patch.refresh) params.set('refresh', '1')
     return `/dashboard/campanhas?${params.toString()}`
@@ -549,6 +561,43 @@ export default async function CampanhasPage(props: {
         {throttled && ' · aguarde alguns minutos para atualizar de novo'}
         {' · '}cache de 20 min, rate limit conservador
       </p>
+
+      {/* Barra de seleção (estilo UTMify): filtrar só as campanhas marcadas */}
+      {level === 'campaign' && campList.length > 0 && (
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          {onlySelected ? (
+            <span className="inline-flex items-center gap-2 rounded-lg border border-primary/40 bg-primary/10 px-3 py-1.5 text-sm font-medium text-primary">
+              <ListFilter className="size-4" />
+              Mostrando {campList.length}{' '}
+              {campList.length === 1
+                ? 'campanha selecionada'
+                : 'campanhas selecionadas'}
+              <Link
+                href={hrefWith({ only: '', camp: '' })}
+                title="Limpar filtro e seleção"
+                className="ml-1 inline-flex size-5 items-center justify-center rounded-md hover:bg-primary/20"
+              >
+                <X className="size-3.5" />
+              </Link>
+            </span>
+          ) : (
+            <>
+              <Button variant="outline" size="sm" asChild>
+                <Link href={hrefWith({ only: '1' })}>
+                  <ListFilter />
+                  Filtrar selecionadas ({campList.length})
+                </Link>
+              </Button>
+              <Link
+                href={hrefWith({ camp: '' })}
+                className="text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+              >
+                Limpar seleção
+              </Link>
+            </>
+          )}
+        </div>
+      )}
 
       <div className="mt-3">
         <CampaignsFlat
