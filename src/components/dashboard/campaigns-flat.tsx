@@ -278,12 +278,16 @@ export function CampaignsFlat({
   rows,
   nameLabel = 'Campanha',
   selectable = false,
+  selectParam = 'camp',
   selectedIds = [],
   showBumps = false,
 }: {
   rows: FlatCampaign[]
   nameLabel?: string
   selectable?: boolean
+  // Param de URL usado pela seleção: 'camp' (campanhas, também drill-down) ou
+  // 'sel' (conjuntos/anúncios, só para filtrar).
+  selectParam?: 'camp' | 'sel'
   selectedIds?: string[]
   // Coluna "Order bumps" só faz sentido no nível de ANÚNCIO (onde a venda e o
   // bump pertencem ao mesmo criativo). Não aparece em Contas/Campanhas/Conjuntos.
@@ -301,9 +305,10 @@ export function CampaignsFlat({
     const next = selectedIds.includes(id)
       ? selectedIds.filter((x) => x !== id)
       : [...selectedIds, id]
-    if (next.length) params.set('camp', next.join(','))
-    else params.delete('camp')
-    params.set('level', 'campaign')
+    if (next.length) params.set(selectParam, next.join(','))
+    else params.delete(selectParam)
+    // Seleção de campanha também fixa o nível (para o drill-down CJs/ADs).
+    if (selectParam === 'camp') params.set('level', 'campaign')
     return `${pathname}?${params.toString()}`
   }
 
@@ -450,8 +455,10 @@ export function CampaignsFlat({
                         scroll={false}
                         title={
                           isSelected(r.id)
-                            ? 'Desmarcar campanha'
-                            : 'Selecionar p/ ver conjuntos e anúncios (pode marcar várias)'
+                            ? 'Desmarcar'
+                            : selectParam === 'camp'
+                              ? 'Selecionar p/ ver conjuntos e anúncios (pode marcar várias)'
+                              : 'Selecionar p/ filtrar (pode marcar vários)'
                         }
                         className={cn(
                           'flex size-4 items-center justify-center rounded border transition-colors',

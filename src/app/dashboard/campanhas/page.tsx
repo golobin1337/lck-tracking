@@ -43,7 +43,8 @@ type SP = {
   camp?: string
   from?: string // YYYY-MM-DD (período personalizado)
   to?: string // YYYY-MM-DD (período personalizado)
-  only?: string // '1' = mostrar só as campanhas selecionadas
+  only?: string // '1' = mostrar só os itens selecionados
+  sel?: string // ids selecionados p/ filtrar em Conjuntos/Anúncios
 }
 
 type Level = 'account' | 'campaign' | 'adset' | 'ad'
@@ -59,6 +60,13 @@ const LEVELS: {
   { value: 'adset', label: 'Conjuntos', tabLabel: 'CJs de 1 campanha', column: 'utm_medium', icon: LayoutGrid },
   { value: 'ad', label: 'Anúncios', tabLabel: 'ADs de 1 campanha', column: 'utm_content', icon: MonitorSmartphone },
 ]
+
+// Rótulo "N conjuntos selecionados" conforme o nível (para a barra de filtro).
+function selectionNoun(level: Level, n: number): string {
+  if (level === 'adset') return n === 1 ? 'conjunto selecionado' : 'conjuntos selecionados'
+  if (level === 'ad') return n === 1 ? 'anúncio selecionado' : 'anúncios selecionados'
+  return n === 1 ? 'campanha selecionada' : 'campanhas selecionadas'
+}
 
 // Converte o date_preset do Meta num intervalo de datas no fuso de São Paulo
 // (America/Sao_Paulo, UTC-3) para filtrar a receita/vendas e alinhar com o
@@ -147,6 +155,8 @@ export default async function CampanhasPage(props: {
   // `camp` é uma lista separada por vírgula.
   const campList = sp.camp ? sp.camp.split(',').filter(Boolean) : []
   const camp = campList[0] ?? null
+  // Seleção para "Filtrar selecionados" em Conjuntos/Anúncios (param `sel`).
+  const selList = sp.sel ? sp.sel.split(',').filter(Boolean) : []
 
   // Estado vazio: nenhuma conta configurada.
   if (accounts.length === 0) {
@@ -365,11 +375,18 @@ export default async function CampanhasPage(props: {
   const q = (sp.q ?? '').trim().toLowerCase()
   if (q) flatRows = flatRows.filter((r) => r.name.toLowerCase().includes(q))
 
-  // "Filtrar selecionadas" (estilo UTMify): no nível de campanha, mostra só as
-  // campanhas marcadas pelos checkboxes (lista em `camp`).
-  const onlySelected =
-    level === 'campaign' && sp.only === '1' && campList.length > 0
-  if (onlySelected) flatRows = flatRows.filter((r) => campList.includes(r.id))
+  // "Filtrar selecionados" (estilo UTMify): mostra só as linhas marcadas pelos
+  // checkboxes. Campanhas usam a lista `camp` (também do drill-down); Conjuntos
+  // e Anúncios usam a lista própria `sel`. Contas não têm seleção.
+  const selectionIds =
+    level === 'campaign'
+      ? campList
+      : level === 'adset' || level === 'ad'
+        ? selList
+        : []
+  const onlySelected = sp.only === '1' && selectionIds.length > 0
+  if (onlySelected)
+    flatRows = flatRows.filter((r) => selectionIds.includes(r.id))
 
   const totalSales = flatRows.reduce((s, r) => s + r.sales, 0)
   const untracked = Math.max(0, (paidCountRes.count ?? 0) - totalSales)
@@ -388,6 +405,9 @@ export default async function CampanhasPage(props: {
     const nextCamp =
       patch.camp !== undefined ? patch.camp : campList.join(',')
     if (nextCamp) params.set('camp', nextCamp)
+    // sel: '' no patch limpa; undefined mantém a atual.
+    const nextSel = patch.sel !== undefined ? patch.sel : selList.join(',')
+    if (nextSel) params.set('sel', nextSel)
     // only: '' no patch limpa o filtro; undefined mantém o atual.
     const nextOnly = patch.only !== undefined ? patch.only : sp.only ?? ''
     if (nextOnly === '1') params.set('only', '1')
@@ -562,18 +582,21 @@ export default async function CampanhasPage(props: {
         {' · '}cache de 20 min, rate limit conservador
       </p>
 
-      {/* Barra de seleção (estilo UTMify): filtrar só as campanhas marcadas */}
-      {level === 'campaign' && campList.length > 0 && (
+      {/* Barra de seleção (estilo UTMify): filtrar só os itens marcados.
+          Campanhas limpam via `camp`; Conjuntos/Anúncios via `sel`. */}
+      {level !== 'account' && selectionIds.length > 0 && (
         <div className="mt-3 flex flex-wrap items-center gap-2">
           {onlySelected ? (
             <span className="inline-flex items-center gap-2 rounded-lg border border-primary/40 bg-primary/10 px-3 py-1.5 text-sm font-medium text-primary">
               <ListFilter className="size-4" />
-              Mostrando {campList.length}{' '}
-              {campList.length === 1
-                ? 'campanha selecionada'
-                : 'campanhas selecionadas'}
+              Mostrando {selectionIds.length}{' '}
+              {selectionNoun(level, selectionIds.length)}
               <Link
-                href={hrefWith({ only: '', camp: '' })}
+                href={hrefWith(
+                  level === 'campaign'
+                    ? { only: '', camp: '' }
+                    : { only: '', sel: '' }
+                )}
                 title="Limpar filtro e seleção"
                 className="ml-1 inline-flex size-5 items-center justify-center rounded-md hover:bg-primary/20"
               >
@@ -585,11 +608,15 @@ export default async function CampanhasPage(props: {
               <Button variant="outline" size="sm" asChild>
                 <Link href={hrefWith({ only: '1' })}>
                   <ListFilter />
-                  Filtrar selecionadas ({campList.length})
+                  Filtrar{' '}
+                  {level === 'campaign' ? 'selecionadas' : 'selecionados'} (
+                  {selectionIds.length})
                 </Link>
               </Button>
               <Link
-                href={hrefWith({ camp: '' })}
+                href={hrefWith(
+                  level === 'campaign' ? { camp: '' } : { sel: '' }
+                )}
                 className="text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
               >
                 Limpar seleção
@@ -603,8 +630,9 @@ export default async function CampanhasPage(props: {
         <CampaignsFlat
           rows={flatRows}
           nameLabel={levelCfg.label.slice(0, -1)}
-          selectable={level === 'campaign'}
-          selectedIds={campList}
+          selectable={level !== 'account'}
+          selectParam={level === 'campaign' ? 'camp' : 'sel'}
+          selectedIds={selectionIds}
           showBumps={level === 'ad'}
         />
       </div>
