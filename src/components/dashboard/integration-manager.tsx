@@ -194,7 +194,9 @@ export function IntegrationManager({
                     <option value="" disabled>
                       Oferta…
                     </option>
-                    <option value="__none__">Sem oferta</option>
+                    <option value="__none__">
+                      {kind === 'ga4' ? 'Todas as ofertas' : 'Sem oferta'}
+                    </option>
                     {offers.map((o) => (
                       <option key={o.id} value={o.id}>
                         {o.name}

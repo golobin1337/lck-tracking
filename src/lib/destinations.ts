@@ -120,7 +120,9 @@ export async function getActiveGa4Accounts(
     .select('id, label, measurement_id, api_secret_enc')
     .eq('user_id', userId)
     .eq('active', true)
-  if (offerId) q = q.eq('offer_id', offerId)
+  // Uma GA4 sem oferta (offer_id NULL) é GLOBAL: dispara para qualquer oferta.
+  // Com oferta definida, filtra pela oferta OU pelas globais.
+  if (offerId) q = q.or(`offer_id.eq.${offerId},offer_id.is.null`)
   const { data, error } = await q
   if (error || !data) return []
 

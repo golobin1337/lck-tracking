@@ -147,7 +147,7 @@ export default async function ConfiguracoesPage() {
           <CardContent className="pt-5">
             <IntegrationManager
               title="Propriedades GA4"
-              description="Measurement Protocol — atribua cada GA4 a uma oferta."
+              description="Measurement Protocol — atribua cada GA4 a uma oferta, ou escolha “Todas as ofertas” para disparar em todas."
               items={ga4}
               offers={offerRefs}
               labels={{
