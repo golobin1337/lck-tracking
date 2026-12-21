@@ -145,6 +145,16 @@ body::before {
   mask-image: radial-gradient(circle at 50% 25%, black 0%, transparent 85%);
 }
 
+/* iOS/Safari dá zoom ao focar campos com fonte < 16px. Força 16px em
+   qualquer controle no mobile (independente de classe), matando o zoom. */
+@media (max-width: 640px) {
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}
+
 /* Números tabulares (usam a sans Inter; mono reservada para JSON/código) */
 .tabular {
   font-variant-numeric: tabular-nums;
