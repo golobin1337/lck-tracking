@@ -144,11 +144,11 @@ export default async function OfertasPage(props: {
       </div>
 
       {/* ── Resumo geral (todas as ofertas somadas) ── */}
-      <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <div className="mb-6 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <Card>
           <CardContent className="py-4 px-4 sm:px-5">
             <p className="text-xs text-muted-foreground">Faturamento total</p>
-            <p className="mt-1 text-xl font-semibold tabular leading-tight break-words sm:text-2xl text-success">
+            <p className="mt-1 text-lg font-semibold tabular leading-tight break-words sm:text-2xl text-success">
               {formatCurrency(totalRevenue)}
             </p>
           </CardContent>
@@ -156,7 +156,7 @@ export default async function OfertasPage(props: {
         <Card>
           <CardContent className="py-4 px-4 sm:px-5">
             <p className="text-xs text-muted-foreground">Investimento total</p>
-            <p className="mt-1 text-xl font-semibold tabular leading-tight break-words sm:text-2xl">
+            <p className="mt-1 text-lg font-semibold tabular leading-tight break-words sm:text-2xl">
               {formatCurrency(totalSpend)}
             </p>
           </CardContent>
@@ -188,7 +188,7 @@ export default async function OfertasPage(props: {
             </p>
             <p
               className={cn(
-                'mt-1 text-xl font-semibold tabular leading-tight break-words sm:text-2xl',
+                'mt-1 text-lg font-semibold tabular leading-tight break-words sm:text-2xl',
                 totalLucro >= 0 ? 'text-success' : 'text-destructive'
               )}
             >
@@ -201,7 +201,7 @@ export default async function OfertasPage(props: {
             <p className="text-xs text-muted-foreground">ROI geral</p>
             <p
               className={cn(
-                'mt-1 text-xl font-semibold tabular leading-tight break-words sm:text-2xl',
+                'mt-1 text-lg font-semibold tabular leading-tight break-words sm:text-2xl',
                 totalRoi !== null
                   ? totalRoi >= 1
                     ? 'text-success'
