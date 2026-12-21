@@ -146,17 +146,17 @@ export default async function OfertasPage(props: {
       {/* ── Resumo geral (todas as ofertas somadas) ── */}
       <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
         <Card>
-          <CardContent className="py-4 px-5">
+          <CardContent className="py-4 px-4 sm:px-5">
             <p className="text-xs text-muted-foreground">Faturamento total</p>
-            <p className="mt-1 text-2xl font-semibold tabular text-success">
+            <p className="mt-1 text-xl font-semibold tabular leading-tight break-words sm:text-2xl text-success">
               {formatCurrency(totalRevenue)}
             </p>
           </CardContent>
         </Card>
         <Card>
-          <CardContent className="py-4 px-5">
+          <CardContent className="py-4 px-4 sm:px-5">
             <p className="text-xs text-muted-foreground">Investimento total</p>
-            <p className="mt-1 text-2xl font-semibold tabular">
+            <p className="mt-1 text-xl font-semibold tabular leading-tight break-words sm:text-2xl">
               {formatCurrency(totalSpend)}
             </p>
           </CardContent>
@@ -177,7 +177,7 @@ export default async function OfertasPage(props: {
                 : 'bg-gradient-to-r from-destructive/30 via-destructive to-destructive/30'
             )}
           />
-          <CardContent className="py-4 px-5">
+          <CardContent className="py-4 px-4 sm:px-5">
             <p
               className={cn(
                 'text-xs font-medium',
@@ -188,7 +188,7 @@ export default async function OfertasPage(props: {
             </p>
             <p
               className={cn(
-                'mt-1 text-2xl font-semibold tabular',
+                'mt-1 text-xl font-semibold tabular leading-tight break-words sm:text-2xl',
                 totalLucro >= 0 ? 'text-success' : 'text-destructive'
               )}
             >
@@ -197,11 +197,11 @@ export default async function OfertasPage(props: {
           </CardContent>
         </Card>
         <Card>
-          <CardContent className="py-4 px-5">
+          <CardContent className="py-4 px-4 sm:px-5">
             <p className="text-xs text-muted-foreground">ROI geral</p>
             <p
               className={cn(
-                'mt-1 text-2xl font-semibold tabular',
+                'mt-1 text-xl font-semibold tabular leading-tight break-words sm:text-2xl',
                 totalRoi !== null
                   ? totalRoi >= 1
                     ? 'text-success'
@@ -224,7 +224,7 @@ export default async function OfertasPage(props: {
       {/* ── Ofertas positivas x negativas ── */}
       <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Card>
-          <CardContent className="py-4 px-5">
+          <CardContent className="py-4 px-4 sm:px-5">
             <p className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wide text-success">
               <span className="size-1.5 rounded-full bg-success" />
               Ofertas positivas
@@ -250,7 +250,7 @@ export default async function OfertasPage(props: {
         </Card>
 
         <Card>
-          <CardContent className="py-4 px-5">
+          <CardContent className="py-4 px-4 sm:px-5">
             <p className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wide text-destructive">
               <span className="size-1.5 rounded-full bg-destructive" />
               Ofertas negativas
