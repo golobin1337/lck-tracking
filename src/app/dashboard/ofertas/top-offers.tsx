@@ -49,11 +49,18 @@ function Metric({
   color?: string
 }) {
   return (
-    <div className="rounded-lg border border-border/50 bg-background/40 px-3 py-2">
-      <p className="text-[10px] uppercase tracking-wide text-muted-foreground">
+    <div className="min-w-0 rounded-lg border border-border/50 bg-background/40 px-3 py-2">
+      <p className="truncate text-[10px] uppercase tracking-wide text-muted-foreground">
         {label}
       </p>
-      <p className={cn('tabular mt-0.5 text-sm font-bold', color)}>{value}</p>
+      <p
+        className={cn(
+          'tabular mt-0.5 break-words text-[13px] font-bold leading-tight sm:text-sm',
+          color
+        )}
+      >
+        {value}
+      </p>
     </div>
   )
 }
