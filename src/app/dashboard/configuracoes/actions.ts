@@ -92,6 +92,24 @@ export async function renameOffer(id: string, name: string): Promise<void> {
   revalidatePath(PATH)
 }
 
+// Altera o slug (chave técnica usada no snippet `data-offer`). Normaliza,
+// valida e garante unicidade. ATENÇÃO: trocar o slug exige atualizar o snippet
+// nas páginas de venda — as que ficarem com o slug antigo param de atribuir.
+export async function setOfferSlug(id: string, rawSlug: string): Promise<void> {
+  const userId = await requireUserId()
+  const admin = createAdminClient()
+  const slug = slugify(rawSlug)
+  if (!slug) throw new Error('Slug inválido')
+  const { data: existing } = await admin
+    .from('offers')
+    .select('id, slug')
+    .eq('user_id', userId)
+  const taken = (existing ?? []).some((o) => o.slug === slug && o.id !== id)
+  if (taken) throw new Error('Já existe uma oferta com esse slug')
+  await admin.from('offers').update({ slug }).eq('id', id).eq('user_id', userId)
+  revalidatePath(PATH)
+}
+
 export async function deleteOffer(id: string): Promise<void> {
   const userId = await requireUserId()
   const admin = createAdminClient()

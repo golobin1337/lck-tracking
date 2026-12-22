@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input'
 import {
   createOffer,
   renameOffer,
+  setOfferSlug,
   deleteOffer,
 } from '@/app/dashboard/configuracoes/actions'
 
@@ -25,6 +26,7 @@ export function OffersManager({
   const [newName, setNewName] = React.useState('')
   const [editingId, setEditingId] = React.useState<string | null>(null)
   const [editName, setEditName] = React.useState('')
+  const [editSlug, setEditSlug] = React.useState('')
   const [error, setError] = React.useState<string | null>(null)
 
   function create(e: React.FormEvent) {
@@ -43,14 +45,19 @@ export function OffersManager({
     })
   }
 
-  function saveRename(id: string) {
+  function saveEdit(id: string, originalSlug: string) {
+    setError(null)
     startTransition(async () => {
       try {
         await renameOffer(id, editName)
+        // Só mexe no slug se o usuário realmente mudou.
+        if (editSlug.trim() && editSlug.trim() !== originalSlug) {
+          await setOfferSlug(id, editSlug)
+        }
         setEditingId(null)
         router.refresh()
       } catch (err) {
-        setError(err instanceof Error ? err.message : 'Erro ao renomear')
+        setError(err instanceof Error ? err.message : 'Erro ao salvar')
       }
     })
   }
@@ -101,28 +108,62 @@ export function OffersManager({
             >
               <Package className="size-4 shrink-0 text-muted-foreground" />
               {editingId === o.id ? (
-                <>
-                  <Input
-                    value={editName}
-                    onChange={(e) => setEditName(e.target.value)}
-                    className="h-9 max-w-xs"
-                    autoFocus
-                  />
-                  <Button
-                    size="sm"
-                    onClick={() => saveRename(o.id)}
-                    disabled={pending}
-                  >
-                    <Check /> Salvar
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => setEditingId(null)}
-                  >
-                    <X />
-                  </Button>
-                </>
+                <div className="flex w-full flex-col gap-2">
+                  <div className="flex flex-wrap items-end gap-2">
+                    <div className="flex flex-col gap-1">
+                      <label className="text-[11px] text-muted-foreground">
+                        Nome
+                      </label>
+                      <Input
+                        value={editName}
+                        onChange={(e) => setEditName(e.target.value)}
+                        className="h-9 max-w-xs"
+                        autoFocus
+                      />
+                    </div>
+                    <div className="flex flex-col gap-1">
+                      <label className="text-[11px] text-muted-foreground">
+                        Slug (chave do snippet)
+                      </label>
+                      <Input
+                        value={editSlug}
+                        onChange={(e) => setEditSlug(e.target.value)}
+                        className="h-9 max-w-xs font-mono text-xs"
+                        placeholder="ex.: picolezao-grosso"
+                      />
+                    </div>
+                    <Button
+                      size="sm"
+                      onClick={() => saveEdit(o.id, o.slug)}
+                      disabled={pending}
+                    >
+                      {pending ? (
+                        <LoaderCircle className="animate-spin" />
+                      ) : (
+                        <Check />
+                      )}{' '}
+                      Salvar
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => setEditingId(null)}
+                    >
+                      <X />
+                    </Button>
+                  </div>
+                  {editSlug.trim() !== o.slug && (
+                    <p className="text-[11px] text-amber">
+                      ⚠ Ao mudar o slug, atualize o snippet nas páginas de venda
+                      desta oferta para{' '}
+                      <span className="font-mono">
+                        data-offer=&quot;{editSlug.trim() || 'novo-slug'}&quot;
+                      </span>
+                      . Páginas que continuarem com o slug antigo deixam de
+                      atribuir vendas.
+                    </p>
+                  )}
+                </div>
               ) : (
                 <>
                   <div className="min-w-0 flex-1">
@@ -139,10 +180,12 @@ export function OffersManager({
                   <Button
                     variant="ghost"
                     size="icon"
-                    title="Renomear"
+                    title="Editar nome e slug"
                     onClick={() => {
                       setEditingId(o.id)
                       setEditName(o.name)
+                      setEditSlug(o.slug)
+                      setError(null)
                     }}
                   >
                     <Pencil />
