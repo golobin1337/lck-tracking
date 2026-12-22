@@ -7,6 +7,7 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { hashText } from '@/lib/hash'
 import { sendMetaEvent, GRAPH_API_VERSION } from '@/lib/meta'
 import { sendGA4Event } from '@/lib/ga4'
+import { clearOffersCache } from '@/lib/offers'
 
 type AdminClient = ReturnType<typeof createAdminClient>
 export type TestResult = { ok: boolean; message: string }
@@ -72,15 +73,41 @@ export async function createOffer(formData: FormData): Promise<void> {
   const base = slugify(name)
   const { data: existing } = await admin
     .from('offers')
-    .select('slug')
+    .select('slug, sort_order')
     .eq('user_id', userId)
   const taken = new Set((existing ?? []).map((o) => o.slug))
   let slug = base
   let i = 2
   while (taken.has(slug)) slug = `${base}-${i++}`
 
-  await admin.from('offers').insert({ user_id: userId, name, slug })
+  // Nova oferta entra no fim da ordem.
+  const nextOrder =
+    Math.max(-1, ...(existing ?? []).map((o) => o.sort_order ?? -1)) + 1
+
+  await admin
+    .from('offers')
+    .insert({ user_id: userId, name, slug, sort_order: nextOrder })
+  clearOffersCache()
   revalidatePath(PATH)
+}
+
+// Reordena as ofertas: grava sort_order = posição na lista enviada.
+export async function reorderOffers(orderedIds: string[]): Promise<void> {
+  const userId = await requireUserId()
+  const admin = createAdminClient()
+  await Promise.all(
+    orderedIds.map((id, i) =>
+      admin
+        .from('offers')
+        .update({ sort_order: i })
+        .eq('id', id)
+        .eq('user_id', userId)
+    )
+  )
+  clearOffersCache()
+  revalidatePath(PATH)
+  // Atualiza também o seletor na sidebar (layout do dashboard).
+  revalidatePath('/dashboard', 'layout')
 }
 
 export async function renameOffer(id: string, name: string): Promise<void> {

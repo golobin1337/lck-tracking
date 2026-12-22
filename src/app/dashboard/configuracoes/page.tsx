@@ -26,7 +26,9 @@ export default async function ConfiguracoesPage() {
         .maybeSingle(),
       supabase
         .from('offers')
-        .select('id, name, slug, webhook_token, hotmart_token'),
+        .select('id, name, slug, webhook_token, hotmart_token')
+        .order('sort_order', { ascending: true, nullsFirst: false })
+        .order('created_at', { ascending: true }),
       getCurrentOffer(),
       supabase
         .from('meta_pixels')

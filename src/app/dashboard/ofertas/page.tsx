@@ -78,6 +78,7 @@ async function OffersOverview({ sp }: { sp: SP }) {
     .from('offers')
     .select('id, name, slug')
     .eq('user_id', ownerId!)
+    .order('sort_order', { ascending: true, nullsFirst: false })
     .order('created_at', { ascending: true })
 
   if (!offers || offers.length === 0) {

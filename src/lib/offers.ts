@@ -25,6 +25,7 @@ export async function listOffers(): Promise<Offer[]> {
     .from('offers')
     .select('id, name, slug')
     .eq('user_id', ownerId)
+    .order('sort_order', { ascending: true, nullsFirst: false })
     .order('created_at', { ascending: true })
   const result = (data as Offer[]) ?? []
   offersCache = { data: result, ownerId, at: Date.now() }

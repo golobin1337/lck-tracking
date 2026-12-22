@@ -2,13 +2,24 @@
 
 import * as React from 'react'
 import { useRouter } from 'next/navigation'
-import { Plus, Pencil, Trash2, LoaderCircle, Check, X, Package } from 'lucide-react'
+import {
+  Plus,
+  Pencil,
+  Trash2,
+  LoaderCircle,
+  Check,
+  X,
+  Package,
+  ChevronUp,
+  ChevronDown,
+} from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
   createOffer,
   renameOffer,
   setOfferSlug,
+  reorderOffers,
   deleteOffer,
 } from '@/app/dashboard/configuracoes/actions'
 
@@ -23,6 +34,9 @@ export function OffersManager({
 }) {
   const router = useRouter()
   const [pending, startTransition] = React.useTransition()
+  // Ordem local (otimista): reflete a reordenação na hora, antes do refresh.
+  const [list, setList] = React.useState(offers)
+  React.useEffect(() => setList(offers), [offers])
   const [newName, setNewName] = React.useState('')
   const [editingId, setEditingId] = React.useState<string | null>(null)
   const [editName, setEditName] = React.useState('')
@@ -58,6 +72,24 @@ export function OffersManager({
         router.refresh()
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Erro ao salvar')
+      }
+    })
+  }
+
+  function move(index: number, dir: 'up' | 'down') {
+    const j = dir === 'up' ? index - 1 : index + 1
+    if (j < 0 || j >= list.length) return
+    const next = [...list]
+    ;[next[index], next[j]] = [next[j], next[index]]
+    setList(next) // otimista
+    setError(null)
+    startTransition(async () => {
+      try {
+        await reorderOffers(next.map((o) => o.id))
+        router.refresh()
+      } catch (err) {
+        setList(offers) // desfaz em caso de erro
+        setError(err instanceof Error ? err.message : 'Erro ao reordenar')
       }
     })
   }
@@ -99,13 +131,35 @@ export function OffersManager({
       {error && <p className="text-sm text-destructive">{error}</p>}
 
       <div className="flex flex-col gap-2">
-        {offers.map((o) => {
+        {list.map((o, index) => {
           const active = o.id === currentOfferId
           return (
             <div
               key={o.id}
               className="flex flex-wrap items-center gap-3 rounded-lg border border-border bg-card/40 p-3"
             >
+              {editingId !== o.id && (
+                <div className="flex shrink-0 flex-col">
+                  <button
+                    type="button"
+                    title="Mover para cima"
+                    disabled={pending || index === 0}
+                    onClick={() => move(index, 'up')}
+                    className="text-muted-foreground transition-colors hover:text-foreground disabled:opacity-30"
+                  >
+                    <ChevronUp className="size-4" />
+                  </button>
+                  <button
+                    type="button"
+                    title="Mover para baixo"
+                    disabled={pending || index === list.length - 1}
+                    onClick={() => move(index, 'down')}
+                    className="text-muted-foreground transition-colors hover:text-foreground disabled:opacity-30"
+                  >
+                    <ChevronDown className="size-4" />
+                  </button>
+                </div>
+              )}
               <Package className="size-4 shrink-0 text-muted-foreground" />
               {editingId === o.id ? (
                 <div className="flex w-full flex-col gap-2">
