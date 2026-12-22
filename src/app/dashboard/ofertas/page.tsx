@@ -1,3 +1,4 @@
+import { Suspense } from 'react'
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { getActiveAdAccounts } from '@/lib/destinations'
@@ -13,11 +14,57 @@ import { TopOffers } from './top-offers'
 
 type SP = { preset?: string; from?: string; to?: string; tz?: string }
 
+// Cabeçalho + filtro aparecem na hora; o resumo (que depende do Meta Ads)
+// é transmitido por streaming dentro do <Suspense>, com skeleton no lugar.
 export default async function OfertasPage(props: {
   searchParams: Promise<SP>
 }) {
   const sp = await props.searchParams
-  const { range, preset, isDefault } = resolveRange(sp)
+  const { preset } = resolveRange(sp)
+
+  return (
+    <>
+      <PageHeader
+        title="Ofertas"
+        description="Visão geral de todas as suas ofertas."
+      />
+
+      <div className="mb-6">
+        <OverviewFilter basePath="/dashboard/ofertas" autoToday preset={preset} />
+      </div>
+
+      <Suspense key={JSON.stringify(sp)} fallback={<OverviewSkeleton />}>
+        <OffersOverview sp={sp} />
+      </Suspense>
+    </>
+  )
+}
+
+// Esqueleto exibido enquanto o resumo das ofertas carrega (Meta Ads).
+function OverviewSkeleton() {
+  return (
+    <div className="animate-pulse">
+      <div className="mb-6 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+        {Array.from({ length: 4 }).map((_, i) => (
+          <div
+            key={i}
+            className="h-[76px] rounded-xl border border-border bg-card/40"
+          />
+        ))}
+      </div>
+      <div className="mb-6 h-44 rounded-xl border border-border bg-card/40" />
+      <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div className="h-28 rounded-xl border border-border bg-card/40" />
+        <div className="h-28 rounded-xl border border-border bg-card/40" />
+      </div>
+      <div className="h-64 rounded-xl border border-border bg-card/40" />
+    </div>
+  )
+}
+
+// ── Resumo pesado (vendas no banco + gasto do Meta por oferta) ──
+async function OffersOverview({ sp }: { sp: SP }) {
+  const { range } = resolveRange(sp)
 
   const supabase = await createClient()
   const {
@@ -35,15 +82,9 @@ export default async function OfertasPage(props: {
 
   if (!offers || offers.length === 0) {
     return (
-      <>
-        <PageHeader
-          title="Ofertas"
-          description="Visão geral de todas as suas ofertas."
-        />
-        <p className="py-12 text-center text-sm text-muted-foreground">
-          Nenhuma oferta cadastrada. Crie uma em Configurações.
-        </p>
-      </>
+      <p className="py-12 text-center text-sm text-muted-foreground">
+        Nenhuma oferta cadastrada. Crie uma em Configurações.
+      </p>
     )
   }
 
@@ -134,15 +175,6 @@ export default async function OfertasPage(props: {
 
   return (
     <>
-      <PageHeader
-        title="Ofertas"
-        description="Visão geral de todas as suas ofertas."
-      />
-
-      <div className="mb-6">
-        <OverviewFilter basePath="/dashboard/ofertas" autoToday preset={preset} />
-      </div>
-
       {/* ── Resumo geral (todas as ofertas somadas) ── */}
       <div className="mb-6 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <Card>
