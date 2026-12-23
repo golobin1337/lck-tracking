@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import {
   savePushSubscription,
   removePushSubscription,
+  sendTestPush,
 } from '@/app/dashboard/configuracoes/push-actions'
 
 // Chave pública VAPID. É pública por natureza (enviada a todo navegador), então
@@ -121,6 +122,27 @@ export function NotificationsCard() {
     }
   }
 
+  const [testMsg, setTestMsg] = React.useState<string | null>(null)
+  async function sendTest() {
+    setBusy(true)
+    setTestMsg(null)
+    setError(null)
+    try {
+      const { sent, total } = await sendTestPush()
+      setTestMsg(
+        sent > 0
+          ? `Enviado para ${sent} dispositivo(s). Deve chegar em instantes.`
+          : total === 0
+            ? 'Nenhum dispositivo inscrito.'
+            : 'Não foi possível enviar (verifique as chaves VAPID).'
+      )
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Erro ao enviar teste')
+    } finally {
+      setBusy(false)
+    }
+  }
+
   async function disable() {
     setBusy(true)
     setError(null)
@@ -180,14 +202,26 @@ export function NotificationsCard() {
       )}
 
       {state === 'on' && (
-        <div className="flex flex-wrap items-center gap-3">
-          <span className="inline-flex items-center gap-1.5 text-sm text-success">
-            <Bell className="size-4" /> Notificações ativas neste dispositivo
-          </span>
-          <Button variant="outline" size="sm" onClick={disable} disabled={busy}>
-            {busy ? <LoaderCircle className="animate-spin" /> : <BellOff />}
-            Desativar
-          </Button>
+        <div className="flex flex-col gap-2">
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="inline-flex items-center gap-1.5 text-sm text-success">
+              <Bell className="size-4" /> Notificações ativas neste dispositivo
+            </span>
+            <Button size="sm" onClick={sendTest} disabled={busy}>
+              {busy ? <LoaderCircle className="animate-spin" /> : <Bell />}
+              Enviar teste
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={disable}
+              disabled={busy}
+            >
+              {busy ? <LoaderCircle className="animate-spin" /> : <BellOff />}
+              Desativar
+            </Button>
+          </div>
+          {testMsg && <p className="text-sm text-muted-foreground">{testMsg}</p>}
         </div>
       )}
 

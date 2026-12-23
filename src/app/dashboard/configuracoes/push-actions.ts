@@ -2,6 +2,7 @@
 
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
+import { sendPushToUser } from '@/lib/push'
 
 async function requireUserId(): Promise<string> {
   const supabase = await createClient()
@@ -42,4 +43,15 @@ export async function removePushSubscription(endpoint: string): Promise<void> {
     .delete()
     .eq('endpoint', endpoint)
     .eq('user_id', userId)
+}
+
+// Envia uma notificação de teste para todos os dispositivos do usuário.
+export async function sendTestPush(): Promise<{ sent: number; total: number }> {
+  const userId = await requireUserId()
+  return sendPushToUser(userId, {
+    title: 'LCK Tracking',
+    body: 'Notificação de teste ✅ está funcionando!',
+    url: '/dashboard',
+    tag: 'teste',
+  })
 }
