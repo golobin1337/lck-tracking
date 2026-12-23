@@ -12,6 +12,7 @@ import { sendMetaEvent, type MetaUserData, type MetaCustomData } from '@/lib/met
 import { sendGA4Event } from '@/lib/ga4'
 import { splitName } from '@/lib/wiapy'
 import { geoFromIp } from '@/lib/request'
+import { sendPushToUser } from '@/lib/push'
 import type { Visitor, Geo } from '@/types/database'
 
 export type NormalizedStatus =
@@ -395,6 +396,27 @@ export async function processPurchase(
     .upsert(purchaseRow, { onConflict: 'transaction_id' })
 
   if (upsertError) throw new Error(upsertError.message)
+
+  // Push de "Venda aprovada!" no celular (igual à UTMify), só em venda nova e
+  // paga. Nunca pode quebrar a ingestão: isolado em try/catch e não aguardado
+  // de forma bloqueante crítica — se falhar, a venda já foi gravada.
+  if (shouldDispatch) {
+    try {
+      const valorFmt = new Intl.NumberFormat('pt-BR', {
+        style: 'currency',
+        currency: 'BRL',
+      }).format(p.amountBrl ?? 0)
+      const produtoFmt = p.productTitle ? ` — ${p.productTitle}` : ''
+      await sendPushToUser(ownerId, {
+        title: 'Venda aprovada! 🎉',
+        body: `${valorFmt}${produtoFmt}`,
+        url: '/dashboard',
+        tag: `venda-${transactionId}`,
+      })
+    } catch (err) {
+      console.error('[push] falha ao notificar venda', err)
+    }
+  }
 
   // Registra o Purchase na timeline de Eventos (só quando pago).
   if (p.status === 'paid') {
