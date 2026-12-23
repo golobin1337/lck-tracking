@@ -6,6 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { SettingsSection } from '@/components/dashboard/settings-section'
 import { InstallSnippet } from '@/components/dashboard/install-snippet'
 import { OffersManager } from '@/components/dashboard/offers-manager'
+import { NotificationsCard } from '@/components/dashboard/notifications-card'
 import { MetaConnect } from '@/components/dashboard/meta-connect'
 import { ConfigTabs, type ConfigTab } from '@/components/dashboard/config-tabs'
 import { metaConnectKey } from '@/lib/meta-connect-key'
@@ -229,6 +230,15 @@ export default async function ConfiguracoesPage() {
                 currentOfferId={current?.id ?? null}
               />
             </Suspense>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Notificações</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <NotificationsCard />
           </CardContent>
         </Card>
 
