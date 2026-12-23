@@ -7,6 +7,7 @@ import { Activity, Menu, X, LogOut } from 'lucide-react'
 import { navItems } from './nav'
 import { ThemeToggle } from '@/components/theme-toggle'
 import { PrizeBadge, PrizeTrophyMobile } from '@/components/dashboard/prize-badge'
+import { ServiceWorkerRegister } from '@/components/dashboard/sw-register'
 import {
   OfferSelector,
   type OfferOption,
@@ -180,6 +181,7 @@ export function DashboardShell({
       </div>
 
       <PrizeBadge />
+      <ServiceWorkerRegister />
     </div>
   )
 }

@@ -10,6 +10,6 @@ export const config = {
   // Roda em todas as rotas, exceto estáticos e os endpoints públicos de API
   // (captura/webhook precisam responder independente de sessão).
   matcher: [
-    '/((?!_next/static|_next/image|favicon.ico|api|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)',
+    '/((?!_next/static|_next/image|favicon.ico|manifest.webmanifest|sw.js|api|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)',
   ],
 }
