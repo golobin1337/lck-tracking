@@ -21,7 +21,7 @@ function CodeBlock({ code }: { code: string }) {
         size="icon"
         onClick={copy}
         title="Copiar"
-        className="absolute right-2 top-2"
+        className="absolute right-2 top-2 border border-border bg-card shadow-sm hover:bg-card"
       >
         {copied ? <Check className="text-success" /> : <Copy />}
       </Button>
