@@ -11,6 +11,12 @@
     "binding": "ASSETS",
     "directory": ".open-next/assets"
   },
+  // Vars de runtime NÃO sensíveis (chave pública VAPID + subject do push).
+  // A privada (VAPID_PRIVATE_KEY) é um SECRET do Worker, nunca aqui.
+  "vars": {
+    "VAPID_PUBLIC_KEY": "BCxbdiXay0IdiLJ5G6Iwtn8p3XIs2b7gxgGvcKkTLww1xloKL6hxB8qOeXP8UKdHoa6pKID7Fn9Gbt6e9jEqASY",
+    "VAPID_SUBJECT": "mailto:admin@lcktracking.online"
+  },
   "observability": {
     "enabled": true
   }
