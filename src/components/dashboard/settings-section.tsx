@@ -80,14 +80,15 @@ function TokenRow({
       )}
 
       {url && (
-        <div className="mt-3 flex flex-wrap items-center gap-2">
-          <span className="text-xs text-muted-foreground">URL:</span>
-          <code className="rounded-md border border-border bg-background/60 px-2 py-1 font-mono text-xs">
+        <div className="mt-3 flex items-center gap-2">
+          <span className="shrink-0 text-xs text-muted-foreground">URL:</span>
+          <code className="min-w-0 flex-1 overflow-x-auto whitespace-nowrap rounded-md border border-border bg-background/60 px-2 py-1 font-mono text-xs">
             {url}
           </code>
           <Button
             variant="ghost"
             size="icon"
+            className="shrink-0"
             onClick={() => copy(url, 'url')}
             title="Copiar URL"
           >
@@ -144,12 +145,12 @@ function PasteTokenRow({
       <p className="mb-2 text-xs text-muted-foreground">{description}</p>
 
       {url && (
-        <div className="mb-3 flex flex-wrap items-center gap-2">
-          <span className="text-xs text-muted-foreground">URL:</span>
-          <code className="rounded-md border border-border bg-background/60 px-2 py-1 font-mono text-xs">
+        <div className="mb-3 flex items-center gap-2">
+          <span className="shrink-0 text-xs text-muted-foreground">URL:</span>
+          <code className="min-w-0 flex-1 overflow-x-auto whitespace-nowrap rounded-md border border-border bg-background/60 px-2 py-1 font-mono text-xs">
             {url}
           </code>
-          <Button variant="ghost" size="icon" onClick={copyUrl} title="Copiar URL">
+          <Button variant="ghost" size="icon" className="shrink-0" onClick={copyUrl} title="Copiar URL">
             {copied ? <Check className="text-success" /> : <Copy />}
           </Button>
         </div>
