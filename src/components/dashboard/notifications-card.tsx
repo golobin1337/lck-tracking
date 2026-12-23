@@ -8,7 +8,12 @@ import {
   removePushSubscription,
 } from '@/app/dashboard/configuracoes/push-actions'
 
-const VAPID_PUBLIC_KEY = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? ''
+// Chave pública VAPID. É pública por natureza (enviada a todo navegador), então
+// fica embutida como fallback — dispensa variável de build. Pode ser sobreposta
+// por NEXT_PUBLIC_VAPID_PUBLIC_KEY se um dia for preciso rotacionar.
+const VAPID_PUBLIC_KEY =
+  process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ||
+  'BCxbdiXay0IdiLJ5G6Iwtn8p3XIs2b7gxgGvcKkTLww1xloKL6hxB8qOeXP8UKdHoa6pKID7Fn9Gbt6e9jEqASY'
 
 // Converte a chave VAPID (base64url) para o formato que o PushManager espera.
 function urlBase64ToUint8Array(base64: string): Uint8Array {
