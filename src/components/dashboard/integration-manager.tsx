@@ -169,16 +169,20 @@ export function IntegrationManager({
                 key={item.id}
                 className={`flex flex-wrap items-center gap-3 rounded-lg border border-l-4 border-border ${accent.border} bg-card/40 p-3`}
               >
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2">
-                    <span className="font-medium">{item.label}</span>
+                <div className="min-w-0 flex-1 overflow-hidden">
+                  <div className="flex min-w-0 items-center gap-2">
+                    <span className="truncate font-medium">{item.label}</span>
                     {item.hasSecret ? (
-                      <Badge variant="secondary">segredo ••••</Badge>
+                      <Badge variant="secondary" className="shrink-0">
+                        segredo ••••
+                      </Badge>
                     ) : (
-                      <Badge variant="warning">sem segredo</Badge>
+                      <Badge variant="warning" className="shrink-0">
+                        sem segredo
+                      </Badge>
                     )}
                   </div>
-                  <span className="font-mono text-xs text-muted-foreground">
+                  <span className="block truncate font-mono text-xs text-muted-foreground">
                     {item.idValue}
                   </span>
                 </div>

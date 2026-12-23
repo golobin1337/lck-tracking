@@ -220,20 +220,23 @@ export function OffersManager({
                 </div>
               ) : (
                 <>
-                  <div className="min-w-0 flex-1">
-                    <span className="font-medium">{o.name}</span>
-                    {active && (
-                      <span className="ml-2 rounded bg-primary/15 px-1.5 py-0.5 text-[11px] text-primary">
-                        ativa
-                      </span>
-                    )}
-                    <span className="ml-2 font-mono text-xs text-muted-foreground">
+                  <div className="min-w-0 flex-1 overflow-hidden">
+                    <div className="flex min-w-0 items-center gap-2">
+                      <span className="truncate font-medium">{o.name}</span>
+                      {active && (
+                        <span className="shrink-0 rounded bg-primary/15 px-1.5 py-0.5 text-[11px] text-primary">
+                          ativa
+                        </span>
+                      )}
+                    </div>
+                    <span className="block truncate font-mono text-xs text-muted-foreground">
                       {o.slug}
                     </span>
                   </div>
                   <Button
                     variant="ghost"
                     size="icon"
+                    className="shrink-0"
                     title="Editar nome e slug"
                     onClick={() => {
                       setEditingId(o.id)
@@ -247,6 +250,7 @@ export function OffersManager({
                   <Button
                     variant="ghost"
                     size="icon"
+                    className="shrink-0"
                     title="Apagar"
                     onClick={() => remove(o.id)}
                   >
