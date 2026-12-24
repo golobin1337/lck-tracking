@@ -3,7 +3,7 @@
 import * as React from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { Activity, Menu, X, LogOut } from 'lucide-react'
+import { Menu, X, LogOut } from 'lucide-react'
 import { navItems } from './nav'
 import { ThemeToggle } from '@/components/theme-toggle'
 import { PrizeBadge, PrizeTrophyMobile } from '@/components/dashboard/prize-badge'
@@ -19,9 +19,12 @@ import { logout } from '@/app/dashboard/actions'
 function Brand() {
   return (
     <Link href="/dashboard" className="flex items-center gap-2 px-2">
-      <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/15 text-primary">
-        <Activity className="size-5" />
-      </span>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src="/icons/icon-192.png"
+        alt="LCK"
+        className="h-8 w-8 rounded-lg object-cover"
+      />
       <span className="text-base font-semibold tracking-tight">
         LCK Tracking
       </span>

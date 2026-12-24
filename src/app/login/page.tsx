@@ -1,7 +1,7 @@
 'use client'
 
 import { useActionState } from 'react'
-import { Activity, LoaderCircle } from 'lucide-react'
+import { LoaderCircle } from 'lucide-react'
 import { login, type LoginState } from './actions'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -23,9 +23,12 @@ export default function LoginPage() {
     <main className="flex min-h-dvh items-center justify-center px-4 py-10">
       <div className="w-full max-w-sm">
         <div className="mb-6 flex items-center justify-center gap-2">
-          <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/15 text-primary">
-            <Activity className="size-5" />
-          </span>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/icons/icon-192.png"
+            alt="LCK"
+            className="h-9 w-9 rounded-lg object-cover"
+          />
           <span className="text-lg font-semibold tracking-tight">Tracking</span>
         </div>
 
