@@ -7,6 +7,7 @@ import {
   processPurchase,
   type NormalizedPurchase,
 } from '@/lib/purchase-ingest'
+import { respondWithinBudget } from '@/lib/webhook-budget'
 
 export const runtime = 'nodejs'
 
@@ -102,14 +103,9 @@ export async function POST(request: Request) {
     rawPayload: payload,
   }
 
-  try {
-    const result = await processPurchase(ownerId, offerId, settings, normalized)
-    return json(result)
-  } catch (err) {
-    // 500 permite que a Hotmart reenvie.
-    return json(
-      { error: 'db_error', detail: err instanceof Error ? err.message : 'falha' },
-      500
-    )
-  }
+  // Processa com orçamento de tempo: responde rápido (e termina no fundo se
+  // demorar) para a Hotmart não desativar o webhook por timeout.
+  return respondWithinBudget(
+    processPurchase(ownerId, offerId, settings, normalized)
+  )
 }
