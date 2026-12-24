@@ -1,6 +1,6 @@
 {
-  "name": "LCK Tracking",
-  "short_name": "LCK Tracking",
+  "name": "LCK",
+  "short_name": "LCK",
   "description": "Painel de tracking server-side",
   "start_url": "/dashboard",
   "scope": "/",

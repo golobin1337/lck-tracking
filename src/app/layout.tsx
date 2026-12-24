@@ -21,7 +21,7 @@ export const metadata: Metadata = {
   manifest: '/manifest.webmanifest',
   appleWebApp: {
     capable: true,
-    title: 'LCK Tracking',
+    title: 'LCK',
     statusBarStyle: 'black-translucent',
   },
   icons: {
